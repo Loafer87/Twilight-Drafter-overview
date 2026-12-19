@@ -1,0 +1,135 @@
+// Run with node --test tests/procession.test.cjs. No real storage, speech or API traffic.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+function rig(names){
+  const storage=new Map(), nodes=new Map();
+  const noop=()=>{};
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{
+      style:{},classList:{remove:noop,add:noop,toggle:noop},
+      querySelector:node,focus:noop,showModal:noop,addEventListener:noop,
+      scrollIntoView:noop,setAttribute:noop,close:noop,remove:noop,
+    });
+    return nodes.get(id);
+  };
+  node('#playerCount').textContent=String(names.length);
+  node('#procession-enabled').checked=true;
+  const context=vm.createContext({
+    console,crypto,queueMicrotask,AbortController,location:{hostname:'test'},
+    setTimeout:(_,delay)=>delay,clearTimeout:noop,matchMedia:()=>({matches:true}),
+    localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+    document:{querySelector:node,createElement:node,addEventListener:noop,
+      querySelectorAll:s=>s.startsWith('#names')?names.map(value=>({value})):[],
+      body:{...node('body'),append:noop}},
+    councilVoiceEnabled:false,councilStopVoice:noop,playCouncilStinger:noop,fetch:async()=>{throw Error('offline')}
+  });
+  context.window=context;
+  const run=s=>vm.runInContext(s,context);
+  for(const name of ['data','core','council-ai','council-memory','council-host','council-ui-dynamic','council-lore',
+      'draft','council-archive','council-context','council-impatience','council-observer','procession'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'),context,{filename:name+'.js'});
+  run("state.seed='council-test'");
+  return {run,node,click:id=>node(id).onclick(),frame:()=>node('.pc-frame').innerHTML};
+}
+test('rehearsal never creates a profile, session or timer and escapes untrusted names',()=>{
+  const {run,click,frame}=rig(['Josh','<b>visitor</b>']);
+  const before=run('JSON.stringify(councilLoadStore())');
+  click('#procession-rehearse');
+  click('[data-next]');click('[data-next]');assert.match(frame(),/Vacant Throne/);
+  click('[data-next]');assert.match(frame(),/Joshua/);assert.match(frame(),/Win rate/);
+  click('[data-next]');assert.match(frame(),/&lt;b&gt;visitor/);
+  click('[data-next]');click('[data-next]');
+  assert.equal(run('JSON.stringify(councilLoadStore())'),before);
+  assert.equal(run('state.phase'),'setup');
+  assert.equal(run('councilImpatience'),null);
+});
+for(const count of [2,4,6,8])test(count+' seats, order screen gates first hand and clock',async()=>{
+  const {run,click,frame}=rig(Array.from({length:count},(_,i)=>'Delegate '+i));
+  run('begin()');await Promise.resolve();
+  assert.match(frame(),/Council Awakens/);
+  assert.equal(run('councilLoadStore().sessions.length'),1);
+  assert.equal(run('state.assignments.length'),count);
+  const deck=run('state.factionDeck.map(f=>f.name).join("|")');
+  click('[data-hold]');click('[data-next]');click('[data-hold]');
+  click('[data-exit]');
+  assert.match(frame(),/Order sealed/);
+  assert.equal(run('state.phase'),'order');
+  assert.equal(run('councilImpatience'),null);
+  assert.equal(run('state.assignments[0].options.length'),0);
+  click('[data-next]');
+  assert.equal(run('state.phase'),'pick');
+  assert.equal(run('state.assignments[0].options.map(f=>f.name).join("|")'),deck.split('|').slice(0,3).join('|'));
+  assert.equal(run('councilImpatience.timers[0]'),30000);
+  assert.equal(run('councilTemper()'),'ceremonial');
+  run('councilObserverSlow(2)');assert.equal(run('councilTemper()'),'unrestricted');
+  run('councilObserverSlow(4)');assert.equal(run('councilTemper()'),'instability');
+});
+for(const seated of [false,true])test('registered title holder '+(seated?'seated':'absent'),()=>{
+  const {run,click,frame}=rig(['Ash',seated?'Chris':'Guest']);
+  run("const m=councilLoadStore();m.meta.bananaHolderId=councilFindProfile(m,'Chris').id;councilSaveStore(m)");
+  click('#procession-rehearse');click('[data-next]');click('[data-next]');
+  assert.match(frame(),/Chris/);assert.match(frame(),seated?/Title on the line/:/Title protected/);
+  click('[data-next]');assert.match(frame(),/Ashley/);
+  assert.doesNotMatch(run("councilLoreFor('Chris').join(' ')"),/currently enduring/);
+});
+test('only completed shared games inform a rivalry',()=>{
+  const {run,click,frame}=rig(['One','Two']);
+  run(`const a=councilResolveProfile('One'),b=councilResolveProfile('Two'),s=councilLoadStore();
+    for(const status of ['complete','complete','drafted'])s.sessions.push({status,players:[{profileId:a.id},{profileId:b.id}],winnerId:a.id});
+    councilSaveStore(s)`);
+  click('#procession-rehearse');for(let i=0;i<3;i++)click('[data-next]');
+  assert.match(frame(),/2 recorded games together, One won 2 and Two won 0/);
+});
+test('classic mode still reveals the order before drafting',()=>{
+  const {run,node}=rig(['A','B']);
+  node('#procession-enabled').checked=false;
+  run('begin()');
+  assert.match(node('#stageScreen').innerHTML,/Council Order/);
+  assert.equal(run('state.phase'),'order');
+  assert.equal(run('councilImpatience'),null);
+});
+test('late voice events cannot advance a paused or replaced scene',()=>{
+  const {run,click,frame}=rig(['A','B']);
+  run(`councilVoiceEnabled=true;
+    let ends=[],restored=0;
+    function councilRestoreMusic(){restored++}
+    function councilSpeak(line,mode,done){ends.push(done)}`);
+  click('#procession-rehearse');
+  click('[data-hold]');run('ends[0]()');
+  assert.equal(run('restored'),0);
+  click('[data-hold]');click('[data-next]');run('ends[1]()');
+  assert.equal(run('restored'),0);
+  assert.match(frame(),/Delegations/);
+  click('[data-exit]');run('ends[2]()');
+  assert.equal(run('restored'),0);
+});
+test('batch writing rejects oversized requests and keeps bad lines off screen',async()=>{
+  const context=vm.createContext({
+    console,AbortSignal,process:{env:{OPENAI_MODEL:'test',OPENAI_API_KEY:'test'}},
+    module:{exports:{}},require:()=>({}),
+    fetch:async()=>({ok:true,json:async()=>({output_text:JSON.stringify({lines:['The chamber will allow it.','<bad>']})})})
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../api/council-v7.js'),'utf8'),context);
+  const call=async n=>{
+    const req={method:'POST',body:{mode:'procession',seats:Array.from({length:n},()=>({}))}};
+    const res={status(n){this.code=n;return this},json(obj){this.lines=obj.lines}};
+    await context.module.exports(req,res);
+    return res;
+  };
+  assert.equal((await call(9)).code,400);
+  const result=await call(2);
+  assert.equal(result.lines[0],'The chamber will allow it.');
+  assert.equal(result.lines[1],null);
+});
+test('blank rehearsal uses sample delegates without filling actual seats',()=>{
+  const {run,click,frame}=rig(['','']);
+  click('#procession-rehearse');
+  for(let i=0;i<3;i++)click('[data-next]');
+  assert.match(frame(),/Chris/);
+  click('[data-exit]');
+  run('begin()');
+  assert.equal(run('playerName(0)'),'Player 1');
+});

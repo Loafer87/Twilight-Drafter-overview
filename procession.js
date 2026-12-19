@@ -167,17 +167,38 @@
     },1500);
     button.addEventListener('pointerleave',()=>clearTimeout(timer),{once:true});
   });
+  // A short rising chord, using the same audio bus as the existing stingers.
+  function salute(){
+    if(typeof musicOn==='undefined'||!musicOn)return;
+    try{
+      ensureAudio();
+      const t=audioCtx.currentTime;
+      [130.81,196,261.63,329.63,392,523.25].forEach((hz,i)=>{
+        const voice=audioCtx.createOscillator(), gain=audioCtx.createGain(), start=t+i*.085;
+        voice.type=i<3?'triangle':'sine';
+        voice.frequency.value=hz;
+        gain.gain.setValueAtTime(.0001,start);
+        gain.gain.exponentialRampToValueAtTime(.022,start+.12);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+2.3);
+        voice.connect(gain);gain.connect(audioCtx.destination);
+        voice.start(start);voice.stop(start+2.4);
+      });
+    }catch{/* Continue on devices without Web Audio. */}
+  }
   let active=false;
   function play(practice){
     if(active)return;
-    const names=practice?[...document.querySelectorAll('#names input')].map((el,i)=>el.value.trim()||'Player '+(i+1)):
+    const inputs=[...document.querySelectorAll('#names input')].map(el=>el.value.trim());
+    const examples=['Chris','Joshua','Ashley','Kevin','Shane','Spencer','J.D.','Guest'];
+    const demo=practice && !inputs.some(Boolean);
+    const names=practice?inputs.map((name,i)=>demo?examples[i]:name||'Player '+(i+1)):
       state.assignments.map(a=>playerName(a.playerIdx));
     const file=roster(names), scenes=program(file,practice);
     const dialog=document.createElement('dialog');
     dialog.id='procession';
     dialog.setAttribute('aria-label',practice?'Opening rehearsal':'Galactic Council opening ceremony');
     dialog.innerHTML=`<div class="pc-sky" aria-hidden="true"></div>
-      <header><b>${practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
+      <header><b>${demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
       <div class="pc-frame" aria-live="polite" aria-atomic="true"></div>
       <footer><button data-voice></button><button data-hold>Pause</button><button data-next>Next ›</button></footer>`;
     document.body.append(dialog);
@@ -220,20 +241,22 @@
       if(i>=scenes.length){finish();return}
       index=i;
       const scene=scenes[i];
+      if(scene.gold&&!paused)salute();
       dialog.classList.toggle('pc-gold',!!scene.gold);
       dialog.classList.toggle('pc-person',!!scene.seat);
       frame.innerHTML=display(scene,file.seats,practice);frame.scrollTop=0;
       get('header span').textContent=String(i+1).padStart(2,'0')+'  /  '+String(scenes.length).padStart(2,'0');
-      hold.hidden=!!scene.final;
+      hold.hidden=!!scene.final&&!paused;
       skip.hidden=!!scene.final&&!practice;
       next.textContent=scene.final?(practice?'Back to setup':'Begin draft ›'):'Next ›';
       next.focus({preventScroll:true});
-      if(!paused||scene.final)narrate();
+      if(!paused)narrate();
     }
     next.onclick=()=>go(index+1);
     skip.onclick=()=>practice?finish():go(scenes.length-1);
     hold.onclick=()=>{
       paused=!paused;hold.textContent=paused?'Resume':'Pause';
+      if(scenes[index].final&&!paused){hold.hidden=true;next.focus({preventScroll:true})}
       if(paused)stop();else narrate();
     };
     voice.onclick=()=>{
