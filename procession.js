@@ -10,10 +10,9 @@
     spencer: ['Warden of the Perimeter','star','Your request for a clear line of fire across the snack table has been denied.','The chamber has taken the precaution of seating you beyond artillery range.'],
     jd: ['Envoy of the Void','compass','Please declare any additional dimensions you intend to bring into the chamber.','The chamber has reserved a seat for you and absolutely nothing that follows you in.']
   };
-  const sample=items=>items[Math.floor(Math.random()*items.length)];
   const key=name=>name.toLowerCase().replace(/[^a-z]/g,'');
   const words=(n,unit)=>n+' '+unit+(n===1?'':'s');
-  function roster(names){
+  function roster(names,host){
     const store=councilLoadStore(), holder=councilBananaHolder(store);
     const seats=names.map((input,i)=>{
       const profile=councilFindProfile(store,input);
@@ -29,7 +28,7 @@
         'Your appointment was unanimous. Several delegates have since asked what they voted for.'
       ];
       const title=identity==='joshua' && (champion||!h.games)?'Self-appointed King of Twilight':role;
-      return {i,id,name,identity,champion,title,icon,h,line:sample(lines)};
+      return {i,id,name,identity,champion,title,icon,h,line:host.fresh("seat-"+councilHash(identity),lines)};
     });
     const recorded=store.sessions.filter(s=>s.status==='complete')
       .sort((a,b)=>(b.startedAt||b.completedAt)-(a.startedAt||a.completedAt));
@@ -37,7 +36,7 @@
   }
 
   // Only cite an incident when both participants are here and the record supports it.
-  function callback({seats,recorded}){
+  function callback({seats,recorded},host){
     for(const game of recorded){
       const note=game.note||'';
       if(!/mulligan/i.test(note))continue;
@@ -48,7 +47,10 @@
       const actor=present.find(s=>s.id!==target.id &&
         normalized.startsWith(s.name.toLowerCase()+" ") && 0<normalized.indexOf("undoing "+target.name.toLowerCase()+"'s first pick"));
       if(actor)return {tag:'Archive reopened',title:'The Botanical Betrayal',icon:'leaf',
-        line:actor.name+' and '+target.name+' are both present. Following the Arborec incident, '+actor.name+', step away from '+target.name+'’s fucking button.'};
+        line:host.fresh('botanical',[
+          actor.name+' and '+target.name+' are both present. Following the Arborec incident, '+actor.name+', step away from '+target.name+'’s fucking button.',
+          'The Arborec file is open again. '+target.name+', you may pick in peace. '+actor.name+', show me both hands.',
+          actor.name+', the Council remembers what happened to '+target.name+'’s first pick. The plants remember too.'])};
     }
     const pairs=[];
     for(const x of seats) for(const y of seats){
@@ -57,38 +59,54 @@
       const victories=p=>games.filter(s=>s.winnerId===p.id).length;
       if(games.length>=2 && victories(x)+victories(y)>0)pairs.push({x,y,games,a:victories(x),b:victories(y)});
     }
-    const pair=pairs.sort((p,q)=>q.games.length-p.games.length)[0];
-    if(!pair)return null;
+    if(!pairs.length)return null;
+    const pair=pairs[host.fresh('rivals',pairs.map((_,i)=>i))];
     const {x,y,games,a,b}=pair;
     return {tag:'Wins at shared tables',title:x.name+' & '+y.name,icon:'compass',
-      line:'In '+words(games.length,'recorded game')+' together, '+x.name+' won '+a+' and '+y.name+' won '+b+'. '+(a===b?'A tie. How deeply inconvenient.':'The Council recommends taking this personally.')};
+      line:'In '+words(games.length,'recorded game')+' together, '+x.name+' won '+a+' and '+y.name+' won '+b+'. '+host.fresh('rival-line',a===b?['A tie. How deeply inconvenient.','A draw. The historians are furious.']:['The Council recommends taking this personally.','Someone here has homework.','I will leave the arithmetic to the losing party.'])};
   }
 
-  function program(file,practice){
+  function program(file,practice,host,fruitOnly){
     const {seats,recorded,holder}=file;
     const last=recorded[0]?.startedAt, days=last?Math.floor((Date.now()-last)/86400000):0;
-    const wake=days>0?'It’s been '+words(days,'day')+' since your last recorded game. ':'Welcome to Collins Prime. ';
-    const scenes=[
-      {tag:'Collins Prime  ·  Uplink established',title:'The Council Awakens',icon:'eye',
-        line:wake+sample(['I have reviewed the minutes. I have concerns.','I had hoped the silence meant you’d found a more peaceful hobby.','My request for reassignment has once again been denied.'])},
-      {tag:'Galactic Council  ·  Session authorized',title:words(seats.length,'Delegation'),icon:'star',
-        line:sample(['Against the advice of every surviving member of the ethics committee, I hereby convene the Galactic Council.','The doors are sealed. All diplomatic immunity expires at the first mention of house rules. Let us begin.'])}
-    ];
-    const champion=seats.find(s=>s.champion);
-    const streak=champion?.h.winStreak||0;
-    scenes.push(
-      {prelude:true,tag:'A point of order',title:'',line:'Before we proceed, there is the matter of the fruit. All rise.'},
-      {gold:true,tag:'Order of the Golden Banana',title:holder||'Vacant Throne',
+    const scenes=[];
+    if(!fruitOnly){
+      const wake=host.wake();file.openingLine=wake.line;
+      scenes.push({...wake,tag:'Collins Prime  ·  Uplink established',icon:'eye',
+        line:(days>0?'It’s been '+words(days,'day')+' since your last recorded game. ':'')+wake.line},
+        {tag:'Galactic Council  ·  Session authorized',title:words(seats.length,'Delegation'),icon:'star',
+        line:host.fresh('welcome',[
+          'Against the advice of every surviving member of the ethics committee, I hereby convene the Galactic Council.',
+          'The doors are sealed. All diplomatic immunity expires at the first mention of house rules. Let us begin.',
+          'Attendance is recorded. Anyone wishing to leave early should have chosen a shorter game.'])});
+    }
+    const champion=seats.find(s=>s.champion),streak=champion?.h.winStreak||0;
+    const prefix=champion?holder+'. '+(streak>1?words(streak,'consecutive recorded win')+'. ':''):
+      holder?holder+' reigns in absentia. The title is protected. ':'The throne is vacant. ';
+    const toast=host.fresh('proclamation',champion?[
+      'Sovereign of the Peel. Protector of the Bunch. First of the Slightly Bruised.',
+      'Custodian of the Sacred Curve. Supreme Commander of the Fruit Bowl.',
+      'Chosen by the stars. Crowned by the Council. Priced by the kilogram.',
+      'The only head of state whose crown must be stored at room temperature.'
+    ]:holder?['You may conquer the galaxy. The banana has diplomatic immunity.',
+      'Even an empty chair outranks the rest of you.','The fruit regrets that it cannot attend. It sends no further regrets.']:
+      ['The fruit is under armed guard. Do not make me explain this to the grocer.',
+      'An entire galaxy awaits the appointment of one very important piece of fruit.',
+      'Let the record show that, for once, nobody here is qualified.']);
+    const suffix=champion?' '+host.fresh('dismissal',[
+      'You may all sit. '+holder+', you may stop waving.',
+      'Please be seated. The crown adds nothing to your initiative.',
+      'Be seated. The throne is a rental.']):'';
+    scenes.push({prelude:true,tag:'A point of order',title:'',line:host.fresh('rise',[
+      'Before we proceed, there is the matter of the fruit. All rise.',
+      'Seal the chamber. Open the fruit bowl. All rise.',
+      'Delegates, remove your hats. The sacred curve approaches. All rise.',
+      'There is one authority even I must answer to. All rise.'])},
+      {gold:true,tag:'Order of the Golden Banana',title:holder||'Vacant Throne',prefix,suffix,
         sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
-        line:champion?holder+'. '+sample([
-          'Sovereign of the Peel. Protector of the Bunch. First of the Slightly Bruised.',
-          'Custodian of the Sacred Curve. Supreme Commander of the Fruit Bowl.',
-          'Chosen by the stars. Crowned by the Council. Priced by the kilogram.'
-        ])+' '+(streak>1?words(streak,'consecutive recorded win')+'. ':'')+'You may all sit. '+holder+', you may stop waving.':
-        holder?holder+' reigns in absentia. You may conquer the galaxy. The banana has diplomatic immunity.':
-        'The throne is vacant. The fruit is under armed guard. Do not make me explain this to the grocer.'}
-    );
-    const incident=callback(file);
+        line:prefix+toast+suffix});
+    if(fruitOnly)return scenes;
+    const incident=callback(file,host);
     if(incident)scenes.push(incident);
     for(const seat of seats){
       const {name,i,h,title,icon,line}=seat;
@@ -97,12 +115,12 @@
         title:name,sub:title,icon,stats,line,foot:h.lastGame?.faction?'Last campaign  ·  '+h.lastGame.faction+(h.lastGame.won?'  ·  Victory':'  ·  Defeat'):''});
     }
     scenes.push({final:true,tag:practice?'Rehearsal complete':'Order sealed',title:practice?'Delegations':'Council Order',
-      line:practice?'The real draft order remains classified. No games have been recorded.':seats[0].name+' has the Speaker token. The floor is yours. Try to leave us a floor.'});
+      line:practice?'The real draft order remains classified. No games have been recorded.':seats[0].name+' has the Speaker token. '+host.fresh('speaker',['The floor is yours. Try to leave us a floor.','Proceed before anyone studies the rules.','Your first decision will be used against you.'])});
     return scenes;
   }
 
-  async function writeLines(seats,signal){
-    const subjects=seats.map(p=>({title:p.title,habits:p.h.tableLore?.slice(0,7),previousFaction:p.h.lastGame?.faction}));
+  async function writeLines(seats,signal,host){
+    const subjects=seats.map(p=>({title:p.title,habits:p.h.tableLore?.slice(0,7),previousFaction:p.h.lastGame?.faction,direction:host.style}));
     try{
       const r=await fetch(COUNCIL_V7_API,{method:'POST',headers:{'Content-Type':'application/json'},
         signal,body:JSON.stringify({mode:'procession',seats:subjects})});
@@ -110,23 +128,34 @@
       const {lines}=await r.json();
       if(!Array.isArray(lines)||lines.length!==seats.length)return;
       lines.forEach((line,i)=>{
-        if(typeof line==='string'&&line.trim()&&line.length<=165&&!/[<>/#*\n]/.test(line))
+        if(typeof line==='string'&&line.trim()&&line.length<=165&&!/[<>/#*\n]/.test(line)&&host.accept('roast',line))
           Object.assign(seats[i],{line:line.trim(),generated:true});
       });
     }catch{/* Local writing is ready from frame one. */}
   }
-  async function writeWelcome(scene,count,signal){
+  async function writeBeat(scene,file,signal,host){
+    const champion=file.seats.find(s=>s.champion);
+    const brief=scene.gold?[
+      'Write ONLY a fresh, absurdly reverent 12 to 20 word toast about a ceremonial golden banana. The announcer handles names, titles, attendance, streaks and the command to stand. Never repeat them. No greeting, seating orders, names, scores or factual claims.',
+      champion?'Celebrate the sacred fruit. The holder is defending it against '+(file.seats.length-1)+' challengers. Their previous faction was '+(champion.h.lastGame?.faction||'unknown')+'. Their recorded win streak is '+(champion.h.winStreak||0)+'. Use one image from this context without repeating the facts.':
+        file.holder?'The holder is absent. The fruit cannot change hands. Joke about its diplomatic protection.':'There is no holder. Praise the vacant throne.'
+    ]:[
+      host.opening[3],
+      'The host already said: '+file.openingLine+'. Continue that premise with a new dry punchline in 12 to 22 words. The roll call and title ceremony come later. Do not repeat a greeting.'
+    ];
     try{
       const r=await fetch(COUNCIL_V7_API,{method:'POST',signal,headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({mode:'opening',totalPlayers:count,transmissionNonce:councilTransmissionNonce(),tableLore:[
-          'The Council has just connected to Collins Prime. Give the room a fresh, dry opening line in 18 to 24 words. The player introductions and title ceremony come later.'
-        ]})});
+        body:JSON.stringify({mode:'opening',totalPlayers:file.seats.length,transmissionNonce:councilTransmissionNonce(),
+          tableLore:[...brief,'Private acting direction: '+host.style]})});
       if(!r.ok)return;
       const {commentary,fastOpeningSource}=await r.json();
-      if(fastOpeningSource==='ai-opening'&&typeof commentary==='string'&&commentary.length<240&&
-        !commentary.includes('delegations are seated.')&&!/[<>/#*]/.test(commentary))
-        Object.assign(scene,{line:commentary.trim(),generated:true});
-    }catch{/* Continue with the scripted opening. */}
+      if(fastOpeningSource!=='ai-opening'||typeof commentary!=='string')return;
+      const line=commentary.trim();
+      if(line.length>215||/delegations are seated|[<>/#*\n]/i.test(line))return;
+      if(scene.gold&&(/\b(all rise|sit|stand|seated|welcome|streak|wins?|champion|holder|defends?|present|absent|attend|delegations?)\b|[0-9]/i.test(line)||
+        (file.holder&&line.toLowerCase().includes(file.holder.toLowerCase()))))return;
+      if(host.accept('ai',line))Object.assign(scene,{line:scene.gold?scene.prefix+line+scene.suffix:line,generated:true});
+    }catch{/* The ceremony is complete even when the service is offline. */}
   }
   // Original, engraved insignia inside a rotating brass astrolabe.
   const glyphs={
@@ -188,32 +217,75 @@
     button.addEventListener('pointerleave',()=>clearTimeout(timer),{once:true});
   });
   let active=false;
-  // A quick equipment check with no draft state, stored result or AI writing request.
-  function moodScenes(){
-    return [
-      ['composed','Composed','All delegates are seated. For the next eight seconds, I am at peace.'],
-      ['intrigued','Intrigued','A faction selected in four seconds. Either you have a plan or you misclicked.'],
-      ['suspicious','Suspicious','You said you were just a plant. Why does the plant have a fleet?'],
-      ['irritated','Irritated','Christopher. Take your hand off the Mulligan button.'],
-      ['unstable','System Instability','I have simulated fourteen million futures. In every single one, you press the fucking button.'],
-      ['gold','Reverence','And yet, in the presence of the sacred fruit, even I must kneel.']
-    ].map(([mood,title,line],i)=>({mood,title,line,icon:'eye',tag:'Council Intelligence',final:i===5}));
+  // A fictional table exercises the live reaction logic without touching a draft.
+  function moodScenes(host,names){
+    const [slow,fast]=names, scenes=[];
+    function cue(mood,title,line){scenes.push({mood,title,line,icon:'eye',tag:'Simulated draft'})}
+    const story=host.fresh('story',['stall','appeal']);
+    cue('composed','Composed',host.fresh('calm',[
+      'The agenda contains one item. Choose a faction. I have allowed the entire evening.',
+      'All delegates are seated. For the next eight seconds, I am at peace.',
+      'The chamber is quiet. I should have taken a recording.']));
+    if(story==='appeal'){
+      host.observe({type:'lock',player:fast,elapsedSeconds:3});
+      cue(host.mood,'Intrigued',host.fresh('speed',[
+        fast+', three seconds. We have a new favourite. Nobody tell the others.',
+        fast+', you decided before the clerk finished uncapping his pen. I may cry.']));
+      host.observe({type:'lock',player:slow,elapsedSeconds:21,selectionSwitches:2});
+      cue('suspicious','Suspicious',host.fresh('switches',[
+        slow+', you changed your mind twice. Shall we put it in pencil?',
+        'Two changes of heart, '+slow+'. Is the third one legally binding?']));
+      host.observe({type:'undo',player:slow});
+      cue(host.mood,'Irritated',host.fresh('undo',[
+        'A Collins Mulligan. '+slow+', I have just had that page laminated.',
+        slow+', your appeal has been granted. Would you like to appeal that too?']));
+      host.observe({type:'slow-deliberation',player:slow,level:1,elapsedSeconds:30});
+      cue(host.mood,'System Instability',host.fresh('post-undo',[
+        'You made me reverse time so you could sit there for another thirty seconds?',
+        fast+' picked in three seconds. You have had two timelines. Choose a fucking faction.']));
+    }else{
+    host.observe({type:'slow-deliberation',player:slow,level:1,elapsedSeconds:30});
+    cue(host.mood,'Suspicious',host.fresh('delay',[
+      slow+', thirty seconds. Are you selecting a faction or waiting for one to evolve?',
+      slow+', you have been staring at the same card for thirty seconds. Did it blink first?']));
+    host.observe({type:'slow-deliberation',player:slow,level:2,elapsedSeconds:105});
+    cue(host.mood,'Irritated',host.fresh('temper',[
+      'A minute and forty-five seconds. '+slow+', the plastic ships are beginning to look impatient.',
+      slow+'. The faction you are considering has had time to develop a written language.']));
+    host.observe({type:'slow-deliberation',player:slow,level:3,elapsedSeconds:210});
+    cue(host.mood,'System Instability',host.fresh('red',[
+      'Three and a half minutes. I have simulated fourteen million futures. In every single one, you are still fucking deciding.',
+      'The universe is expanding faster than your shortlist is shrinking. Pick. A. Fucking. Faction.']));
+    host.observe({type:'lock',player:slow,elapsedSeconds:211});
+    host.observe({type:'lock',player:fast,elapsedSeconds:4});
+    cue(host.mood,'Intrigued',host.fresh('relief',[
+      fast+'. Four seconds. Beautiful. '+slow+', were you watching? That was a decision.',
+      'Four seconds, '+fast+'. I could kiss you. '+slow+', I would settle for a written apology.']));
+    }
+    scenes.splice(1+Math.floor(Math.random()*5),0,host.incident(slow,2,2,true));
+    cue('gold','Reverence',host.fresh('peace',[
+      'And yet, in the presence of the sacred fruit, even I must kneel.',
+      'My apologies. I forgot we were in the presence of the Banana.',
+      'At last, a curve I can believe in. Bless the fruit.']));
+    scenes.at(-1).final=true;
+    return scenes;
   }
-  function play(practice,fruitOnly=false,moods=false){
-    if(active)return;
+  function play(practice,fruitOnly=false,moods=false,interruption=null,resume=null){
+    if(active){resume?.();return}
     const inputs=[...document.querySelectorAll('#names input')].map(el=>el.value.trim());
     const examples=['Chris','Joshua','Ashley','Kevin','Shane','Spencer','J.D.','Guest'];
     const demo=practice && !inputs.some(Boolean);
     const names=practice?inputs.map((name,i)=>demo?examples[i]:name||'Player '+(i+1)):
       state.assignments.map(a=>playerName(a.playerIdx));
-    const file=roster(names), all=program(file,practice);
-    const scenes=moods?moodScenes():fruitOnly?all.filter(s=>s.prelude||s.gold):all;
+    const host=practice?window.CouncilPersonality.create(true):window.CouncilPersonality.live;
+    const file=moods||interruption?null:roster(names,host);
+    const scenes=interruption?[{...interruption,final:true}]:moods?moodScenes(host,names):program(file,practice,host,fruitOnly);
     if(fruitOnly)scenes.at(-1).final=true;
     const dialog=document.createElement('dialog');
     dialog.id='procession';
-    dialog.setAttribute('aria-label',practice?'Opening rehearsal':'Galactic Council opening ceremony');
+    dialog.setAttribute('aria-label',interruption?'Priority transmission':practice?'Opening rehearsal':'Galactic Council opening ceremony');
     dialog.innerHTML=`${window.CouncilStage?.scenery()||'<div class="pc-sky"></div>'}
-      <header><b>${moods?'Mood test':demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
+      <header><b>${interruption?'Council override':moods?'Mood test':demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${interruption?'Skip':practice?'Exit':'Skip to order'}</button></header>
       <div class="pc-frame" aria-live="polite" aria-atomic="true"></div>
       <footer><button data-voice></button><button data-score aria-label="Ceremony sound effects"></button><button data-hold>Pause</button><button data-next>Next ›</button></footer>`;
     document.body.append(dialog);
@@ -238,6 +310,7 @@
       if(closed)return;
       closed=true;
       clearTimeout(transition);stop();stage?.close();quiet(false);abort.abort();dialog.close();dialog.remove();active=false;
+      if(resume){resume();return}
       if(!practice&&state.phase==='order'){
         state.phase='pick';
         renderPick();
@@ -251,11 +324,12 @@
     const moodOf=scene=>window.CouncilLens.ceremony(scene);
     // Only prepare the next audible cue. Wait for its writing pass and never
     // let a late result overwrite a caption that is already on screen.
-    let welcomeReady,linesReady;
+    let welcomeReady,linesReady,goldReady;
     async function prepareNext(i){
       const upcoming=scenes[i];
       if(!upcoming||typeof councilFetchSpeechBytes!=='function')return;
       if(i===1&&!fruitOnly)await welcomeReady;
+      if(upcoming.gold)await goldReady;
       if(upcoming.seat)await linesReady;
       if(closed||silent||device||paused||index!==i-1||upcoming.audio)return;
       const cue={...upcoming,line:upcoming.seat?.line||upcoming.line};
@@ -265,7 +339,7 @@
     function narrate(){
       const token=++serial, scene=scenes[index];
       const wait=delay=>{
-        if(closed||paused||serial!==token||scene.final)return;
+        if(closed||paused||serial!==token||scene.ack||(scene.final&&!interruption))return;
         clearTimeout(timer);
         timer=setTimeout(()=>{if(serial===token&&!paused)go(index+1)},delay);
       };
@@ -278,7 +352,7 @@
       }
       function readSilently(){
         if(scene.gold&&scene.final)timer=setTimeout(()=>{if(token===serial)quiet(false)},duration);
-        if(!scene.final)wait(duration+(scene.prelude?2000:0));
+        if(!scene.final||interruption)wait(duration+(scene.prelude?2000:0));
       }
       if(silent){readSilently();return}
       wait(duration+4000);
@@ -346,11 +420,12 @@
       stage?.enter(scene);
       dialog.classList.toggle('pc-gold',!!scene.gold);
       dialog.classList.toggle('pc-person',!!scene.seat);
-      frame.innerHTML=display(scene,file.seats,practice);frame.scrollTop=0;
+      dialog.dataset.cue=scene.kind||'';
+      frame.innerHTML=display(scene,file?.seats||[],practice);frame.scrollTop=0;
       get('header span').textContent=(scene.generated?'AI commentary  ·  ':'')+String(i+1).padStart(2,'0')+'  /  '+String(scenes.length).padStart(2,'0');
       hold.hidden=!!scene.final&&!paused;
-      skip.hidden=!!scene.final&&!practice;
-      next.textContent=scene.final?(practice?'Back to setup':'Begin draft ›'):'Next ›';
+      skip.hidden=!!scene.final&&!practice&&!interruption;
+      next.textContent=scene.ack?'Duly acknowledged':interruption?'Return to ruling ›':scene.final?(practice?'Back to setup':'Begin draft ›'):'Next ›';
       next.focus({preventScroll:true});
       if(!paused){
         if(!stage||!i)narrate();
@@ -359,7 +434,7 @@
     }
     next.onclick=()=>go(index+1);
     function skipToOrder(){
-      if(practice){finish();return}
+      if(practice||interruption){finish();return}
       clearTimeout(transition);pending=null;stop();stage?.pause(true);stage?.pause(false);
       paused=false;hold.textContent='Pause';show(scenes.length-1);
     }
@@ -375,7 +450,7 @@
       stop();if(silent&&!councilVoiceEnabled)councilToggleVoice();
       silent=!silent;markVoice();if(!paused&&pending===null)narrate();
     };
-    dialog.oncancel=e=>{e.preventDefault();if(practice||!scenes[index].final)skipToOrder()};
+    dialog.oncancel=e=>{e.preventDefault();if(practice||interruption||!scenes[index].final)skipToOrder()};
     dialog.addEventListener('keydown',e=>{
       if(e.repeat&&['Enter',' ','ArrowRight'].includes(e.key))e.preventDefault();
       else if(e.key==='ArrowRight'&&!scenes[index].final){e.preventDefault();go(index+1)}
@@ -383,9 +458,10 @@
     dialog.showModal();active=true;markVoice();
     // Warm up the local voice list in case the remote service is unavailable.
     if(!silent)window.speechSynthesis?.getVoices();
-    if(!fruitOnly&&!moods){
-      welcomeReady=writeWelcome(scenes[1],file.seats.length,abort.signal);
-      linesReady=writeLines(file.seats,abort.signal);
+    if(file)goldReady=writeBeat(scenes.find(s=>s.gold),file,abort.signal,host);
+    if(file&&!fruitOnly){
+      welcomeReady=writeBeat(scenes[1],file,abort.signal,host);
+      linesReady=writeLines(file.seats,abort.signal,host);
       if(practice)playCouncilStinger();
     }else {try{ensureAudio()}catch{}}
     go(0);
@@ -394,7 +470,14 @@
   $('#procession-rehearse').onclick=()=>play(true);
   $('#procession-fruit').onclick=()=>play(true,true);
   $('#procession-moods').onclick=()=>play(true,false,true);
-  window.CouncilProcession={start(){
+  window.CouncilProcession={
+    interrupt(scene){
+      return new Promise(resolve=>{
+        try{play(false,false,false,scene,resolve)}
+        catch{document.querySelector('#procession')?.remove();active=false;resolve()}
+      });
+    },
+    start(){
     try{play(false)}catch(error){
       console.warn('Using classic opening',error);
       $('#procession')?.remove();active=false;

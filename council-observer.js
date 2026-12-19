@@ -7,7 +7,7 @@ function councilObserverState(){if(!councilDraftObserver||councilDraftObserver.s
 function councilObserverPlayer(name){const o=councilObserverState(),key=councilObserverNorm(name);if(!o.players[key])o.players[key]={name:String(name||'Unknown'),selectionSwitches:0,selectionVisits:{},undoCount:0,lockCount:0,maxDecisionSeconds:0,lastDecisionSeconds:0,lastUndo:null,lastLocked:null,impatienceLevel:0,selectionTrail:[]};return o.players[key]}
 function councilObserverTurnKey(){const a=state.assignments?.[state.current];return a?`${state.seed}|${state.current}|${a.playerIdx}`:null}
 function councilObserverEnsureTurn(){if(state.phase!=='pick')return null;const a=state.assignments?.[state.current],key=councilObserverTurnKey();if(!a||!key)return null;const o=councilObserverState(),player=playerName(a.playerIdx);if(o.turn?.key!==key)o.turn={key,player,startedAt:Date.now(),selections:[],switches:0,lastSlowLevel:0};return o.turn}
-function councilObserverRecord(type,detail={}){const o=councilObserverState();o.events.push({type,ts:Date.now(),...detail});if(o.events.length>COUNCIL_OBSERVER_MAX_EVENTS)o.events=o.events.slice(-COUNCIL_OBSERVER_MAX_EVENTS)}
+function councilObserverRecord(type,detail={}){const o=councilObserverState();o.events.push({type,ts:Date.now(),...detail});window.CouncilPersonality.live?.observe({type,...detail});if(o.events.length>COUNCIL_OBSERVER_MAX_EVENTS)o.events=o.events.slice(-COUNCIL_OBSERVER_MAX_EVENTS)}
 function councilObserverLoreCollision(player){try{return(typeof councilLoreFor==='function'?councilLoreFor(player):[]).some(x=>/backsies|redos|redo|revers/i.test(String(x)))}catch(e){return false}}
 function councilObserverUpsertObsession(id,data){const o=councilObserverState(),existing=o.obsessions.find(x=>x.id===id),next={id,updatedAt:Date.now(),...data};if(existing)Object.assign(existing,next);else o.obsessions.push(next);o.obsessions=o.obsessions.sort((a,b)=>(b.strength||0)-(a.strength||0)||(b.updatedAt||0)-(a.updatedAt||0)).slice(0,8)}
 function councilObserverRefresh(player){const p=councilObserverPlayer(player),key=councilObserverNorm(player);if(p.undoCount){const loreCollision=councilObserverLoreCollision(player);councilObserverUpsertObsession(`undo:${key}`,{subject:player,strength:loreCollision?10:8,type:'reversal',loreCollision,evidence:`${player} has reversed ${p.undoCount} locked faction choice${p.undoCount===1?'':'s'} this session. Most recent reversal: ${p.lastUndo?.faction||'unknown faction'}.${loreCollision?' This directly collides with established table lore about redos/backsies.':''}`})}if(p.selectionSwitches>=2)councilObserverUpsertObsession(`switch:${key}`,{subject:player,strength:Math.min(8,4+p.selectionSwitches),type:'commitment-instability',evidence:`${player} has changed highlighted faction ${p.selectionSwitches} times before locking. Recent selection trail: ${p.selectionTrail.slice(-6).join(' -> ')}.`});if(p.impatienceLevel>=1||p.maxDecisionSeconds>=300)councilObserverUpsertObsession(`time:${key}`,{subject:player,strength:Math.min(9,4+p.impatienceLevel+(p.maxDecisionSeconds>=600?3:p.maxDecisionSeconds>=420?2:1)),type:'deliberation-time',evidence:`${player}'s longest observed faction deliberation is ${p.maxDecisionSeconds}s${p.impatienceLevel?`; Council impatience reached level ${p.impatienceLevel}`:''}.`})}
@@ -35,7 +35,7 @@ undoPick=function(){const last=state.picks?.[state.picks.length-1];if(last)counc
 const councilObserverBaseRenderFinal=renderFinal;
 renderFinal=function(){const out=councilObserverBaseRenderFinal();councilObserverState().turn=null;const btn=$('#undoFinal'),original=btn?.onclick;if(btn&&original)btn.onclick=()=>{const last=state.picks?.[state.picks.length-1];if(last)councilObserverUndo(last,'final-screen');return original()};return out};
 const councilObserverBaseResetSetup=resetSetup;
-resetSetup=function(){councilObserverReset();return councilObserverBaseResetSetup()};
+resetSetup=function(){window.CouncilPersonality.reset();councilObserverReset();return councilObserverBaseResetSetup()};
 
 const councilObserverBaseCouncilContext=councilContext;
 councilContext=function(a,f){const ctx=councilObserverBaseCouncilContext(a,f);ctx.draftSignals=councilObserverSnapshot(ctx.player);ctx.sessionObservations=councilObserverRecentEvents();ctx.activeObsessions=councilObserverObsessions();return ctx};
@@ -58,10 +58,12 @@ if(typeof councilImpatienceInterrupt==='function'){
 
 // Count actual incidents, not how long a delegate spent watching the show.
 function councilPressure(){
+  if(window.CouncilPersonality.live)return window.CouncilPersonality.live.heat;
   const players=Object.values(councilObserverState().players);
   return players.reduce((sum,p)=>sum+2*p.undoCount+p.impatienceLevel+Math.floor(p.selectionSwitches/3),0);
 }
 function councilTemper(){
+  if(window.CouncilPersonality.live)return window.CouncilPersonality.live.temper;
   const pressure=councilPressure();
-  return pressure>=4?'instability':pressure>=1||state.current>=2?'unrestricted':'ceremonial';
+  return pressure>=4?'instability':pressure>=1?'unrestricted':'ceremonial';
 }

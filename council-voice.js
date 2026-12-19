@@ -42,7 +42,15 @@ async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnava
     if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
     const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),comp=audioCtx.createDynamicsCompressor();gain.gain.value=Math.min(1.5,councilVoiceVolume*(mode==='achievement'?1.04:1));comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.16;source.buffer=buffer;
     source.playbackRate.value=councilPerformances[mood]?.rate||1;
-    source.connect(gain);gain.connect(comp);comp.connect(audioCtx.destination);councilVoiceSource=source;councilVoiceGain=gain;councilVoiceController=null;
+    if(window.CouncilLens?.active()?.closest?.('[data-cue="boot"]')){
+      // Damaged radio channel resolves to the regular voice on the first line.
+      const filter=audioCtx.createBiquadFilter(),t=audioCtx.currentTime;
+      filter.type='lowpass';filter.Q.value=.65;
+      filter.frequency.setValueAtTime(1450,t);
+      filter.frequency.exponentialRampToValueAtTime(16000,t+1.55);
+      source.connect(filter);filter.connect(gain);
+    }else source.connect(gain);
+    gain.connect(comp);comp.connect(audioCtx.destination);councilVoiceSource=source;councilVoiceGain=gain;councilVoiceController=null;
     el?.classList.remove('voice-loading');el?.classList.add('voice-speaking');duckMusic(Math.max(3.5,buffer.duration/source.playbackRate.value+.8));source.onended=()=>{const stillCurrent=requestId===councilVoiceRequest;if(councilVoiceSource===source)councilVoiceSource=null;if(councilVoiceGain===gain)councilVoiceGain=null;el?.classList.remove('voice-speaking');if(!stillCurrent)return;window.CouncilLens?.stop();if(typeof onEnded==='function'&&councilVoiceEnabled){setTimeout(()=>{if(requestId===councilVoiceRequest&&councilVoiceEnabled)onEnded()},110)}else councilRestoreMusic()};
     source.start();window.CouncilLens?.narration(source);if(typeof onStarted==='function')onStarted(bytes.provider);
   }catch(e){if(e?.name==='AbortError')return;el?.classList.remove('voice-loading','voice-speaking');if(councilVoiceController===controller)councilVoiceController=null;if(typeof onUnavailable==='function')onUnavailable();console.warn('Council voice unavailable',e);councilRestoreMusic();toast('AI voice uplink unavailable • text mode continues')}

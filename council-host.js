@@ -17,7 +17,7 @@ function councilLocalOpening(ctx){
   return `${ctx.totalPlayers} delegations detected. ${ctx.speaker} has acquired the Speaker token and therefore a medically inadvisable amount of confidence.\n\n${veterans}${record}${wins}${banana} Faction selection may now begin; future regret has been pre-authorized.`;
 }
 function prepareCouncilOpening(){
-  const ctx=councilOpeningContext(),local=councilLocalOpening(ctx);
+  const ctx=councilOpeningContext();window.CouncilPersonality.live?.direct(ctx);const local=councilLocalOpening(ctx);
   const promise=councilRemoteReaction(ctx).catch(error=>({text:local,source:'local',reason:error?.name==='AbortError'?'timeout':String(error?.code||error?.message||'uplink_failed')}));
   return {ctx,promise};
 }
@@ -35,7 +35,7 @@ function councilLocalVerdict(ctx){
   return `All ${ctx.totalPlayers} delegations are locked. ${speaker.name} used first priority on ${speaker.faction}, which the Council will classify as either leadership or an early confession.${repeatLine} ${chaos.name} currently carries the highest provisional entertainment risk. Final ruling: grudges are authorized, excuses are not.`;
 }
 function prepareCouncilVerdict(){
-  const ctx=councilVerdictContext(),local=councilLocalVerdict(ctx);
+  const ctx=councilVerdictContext();window.CouncilPersonality.live?.direct(ctx);const local=councilLocalVerdict(ctx);
   const promise=councilRemoteReaction(ctx).catch(error=>({text:local,source:'local',reason:error?.name==='AbortError'?'timeout':String(error?.code||error?.message||'uplink_failed')}));
   return {ctx,promise};
 }
