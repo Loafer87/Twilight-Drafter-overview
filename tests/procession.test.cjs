@@ -215,23 +215,39 @@ test('the coronation shortcut keeps the ceremony separate from gameplay, includi
   assert.equal(run('councilImpatience'),null);
 });
 
-test('speech energy changes the core radius around a fixed centre and the audio tap is released on close',()=>{
-  let tick,centre=[],taps=0;
-  const noop=()=>{};
-  const g=new Proxy({
-    createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop}),
-    arc(x,y,r){centre=[x,y,r]}
-  },{get:(o,k)=>o[k]||noop});
-  const canvas={clientWidth:600,getContext:()=>g};
-  const env=vm.createContext({window:{addEventListener:noop,removeEventListener:noop},
-    innerWidth:1280,innerHeight:720,devicePixelRatio:1,performance:{now:()=>0},
-    councilVoiceEnabled:true,matchMedia:()=>({matches:false}),requestAnimationFrame:f=>{tick=f},cancelAnimationFrame:noop});
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'../council-stage.js'),'utf8'),env);
-  const stage=env.window.CouncilStage.create({querySelector:s=>s==='[data-score]'?{setAttribute:noop}:canvas});
-  assert.deepEqual(centre,[0,0,6]);
+function lensRig(){
+  let tick;
+  const env=vm.createContext({window:{},requestAnimationFrame:f=>{tick=f},cancelAnimationFrame:()=>{}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../council-lens.js'),'utf8'),env);
+  return {lens:env.window.CouncilLens,tick:t=>tick(t)};
+}
+test('the analyser modulates light only and disconnects on stop',()=>{
+  const {lens,tick}=lensRig();
+  let taps=0;
+  const values=new Map();
+  const glass={style:{setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
   const voice={context:{createAnalyser:()=>({getFloatTimeDomainData:a=>a.fill(.3)})},connect(){taps++},disconnect(){taps--}};
-  stage.listen(voice);tick(100);
-  assert.deepEqual(centre.slice(0,2),[0,0]);
-  assert.ok(centre[2]>6);assert.equal(taps,1);
-  stage.close();assert.equal(taps,0);
+  lens.listen(glass,voice);tick(100);
+  assert.deepEqual([...values.keys()],['--speech']);assert.ok(+values.get('--speech')>0);
+  assert.equal(taps,1);lens.stop();assert.equal(taps,0);assert.equal(values.size,0);
+});
+test('live moods follow director, quick choices, hesitation, reversals and sustained pressure',()=>{
+  const {lens}=lensRig();
+  assert.equal(lens.assessment(), 'composed');
+  assert.equal(lens.assessment({},{draftSignals:{currentTurn:{elapsedSeconds:4}}}), 'intrigued');
+  assert.equal(lens.assessment({directorMode:'suspicious-approval'}),'suspicious');
+  assert.equal(lens.assessment({},{draftSignals:{currentTurn:{selectionSwitches:2}}}),'suspicious');
+  assert.equal(lens.assessment({},{collinsMulligan:{}}),'irritated');
+  assert.equal(lens.assessment({},{},'instability'),'unstable');
+  assert.equal(lens.ceremony({rise:true}),'gold');
+  assert.deepEqual([1,2,3,4].map(lens.stall),['suspicious','irritated','unstable','unstable']);
+});
+test('mood rehearsal plays all six states and leaves draft history unchanged',()=>{
+  const {run,click,frame}=rig(['A','B']);
+  const before=run('JSON.stringify(councilLoadStore())');
+  click('#procession-moods');
+  for(const mood of ['Composed','Intrigued','Suspicious','Irritated','System Instability','Reverence']){
+    assert.ok(frame().includes(mood));click('[data-next]');
+  }
+  assert.equal(run('JSON.stringify(councilLoadStore())'),before);assert.equal(run('councilImpatience'),null);
 });

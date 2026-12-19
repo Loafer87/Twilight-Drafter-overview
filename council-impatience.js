@@ -31,7 +31,7 @@ function councilImpatienceEnsureUi(){
     `;document.head.appendChild(style);
   }
   let el=document.querySelector('#councilImpatience');
-  if(!el){el=document.createElement('div');el.id='councilImpatience';el.className='council-impatience';el.setAttribute('aria-live','assertive');el.innerHTML='<div class="council-impatience-card"><div class="council-impatience-head"><span id="councilImpatienceLabel">COUNCIL INTERRUPTION // DELIBERATION AUDIT</span><span class="council-impatience-subject" id="councilImpatienceSubject"></span></div><div class="council-impatience-text" id="councilImpatienceText"></div></div>';document.body.appendChild(el)}
+  if(!el){el=document.createElement('div');el.id='councilImpatience';el.className='council-impatience';el.setAttribute('aria-live','assertive');el.innerHTML='<div class="council-impatience-card"><div class="council-lens incident-orb"></div><div class="council-impatience-head"><span id="councilImpatienceLabel">COUNCIL INTERRUPTION // DELIBERATION AUDIT</span><span class="council-impatience-subject" id="councilImpatienceSubject"></span></div><div class="council-impatience-text" id="councilImpatienceText"></div></div>';document.body.appendChild(el)}
   return el;
 }
 function councilImpatienceFormat(seconds){const m=Math.floor(seconds/60),s=Math.max(0,seconds%60);return`${m}:${String(s).padStart(2,'0')}`}
@@ -41,6 +41,7 @@ function councilImpatienceClear({hide=true,stopVoice=false}={}){if(!councilImpat
 function councilImpatienceHide(){const el=document.querySelector('#councilImpatience');el?.classList.remove('open','level-1','level-2','level-3','level-4')}
 function councilImpatienceShow(text,player,elapsedSeconds,level,onDone=null){
   const el=councilImpatienceEnsureUi(),textEl=document.querySelector('#councilImpatienceText');el.classList.remove('level-1','level-2','level-3','level-4');el.classList.add(`level-${level}`);
+  window.CouncilLens?.set(el.querySelector('.incident-orb'),window.CouncilLens.stall(level));
   const labels={1:'COUNCIL INTERRUPTION // DELIBERATION AUDIT',2:'COUNCIL INTERRUPTION // ADMINISTRATIVE EMERGENCY',3:'COUNCIL EMERGENCY // DELIBERATION INCIDENT: CRITICAL',4:'COUNCIL SEIZURE // DECISION PRIVILEGES REVOKED'};document.querySelector('#councilImpatienceLabel').textContent=labels[level]||labels[1];document.querySelector('#councilImpatienceSubject').textContent=`${player} // ${councilImpatienceFormat(elapsedSeconds)}`;
   textEl.textContent='';textEl.style.opacity='0';requestAnimationFrame(()=>el.classList.add('open'));if(level>=3&&typeof playCouncilStinger==='function')playCouncilStinger();else if(typeof councilIntelSound==='function')councilIntelSound();
   let hidden=false,hideTimer=null;const finish=()=>{if(hidden)return;hidden=true;if(hideTimer)clearTimeout(hideTimer);councilImpatienceHide();if(typeof onDone==='function')onDone()};const reveal=()=>{textEl.textContent=text;textEl.style.opacity='1'};const revealFallback=()=>{reveal();hideTimer=setTimeout(finish,level===4?5000:level===3?12000:9000)};

@@ -156,7 +156,7 @@
   function display(scene,seats,practice){
     let data='';
     if(scene.stats?.length)data='<dl>'+scene.stats.map(([value,label])=>'<div><dt>'+label+'</dt><dd>'+esc(String(value))+'</dd></div>').join('')+'</dl>';
-    if(scene.final&&!scene.gold)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
+    if(scene.final&&!scene.gold&&!scene.mood)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
     return `<article>
       ${scene.gold||scene.rise?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):''}
       <div class="pc-tag">${esc(scene.tag)}</div>
@@ -189,7 +189,18 @@
     button.addEventListener('pointerleave',()=>clearTimeout(timer),{once:true});
   });
   let active=false;
-  function play(practice,fruitOnly=false){
+  // A quick equipment check with no draft state, stored result or AI writing request.
+  function moodScenes(){
+    return [
+      ['composed','Composed','All delegates are seated. For the next eight seconds, I am at peace.'],
+      ['intrigued','Intrigued','A faction selected in four seconds. Either you have a plan or you misclicked.'],
+      ['suspicious','Suspicious','You said you were just a plant. Why does the plant have a fleet?'],
+      ['irritated','Irritated','Christopher. Take your hand off the Mulligan button.'],
+      ['unstable','System Instability','I have simulated fourteen million futures. In every single one, you press the fucking button.'],
+      ['gold','Reverence','And yet, in the presence of the sacred fruit, even I must kneel.']
+    ].map(([mood,title,line],i)=>({mood,title,line,icon:'eye',tag:'Council Intelligence',final:i===5}));
+  }
+  function play(practice,fruitOnly=false,moods=false){
     if(active)return;
     const inputs=[...document.querySelectorAll('#names input')].map(el=>el.value.trim());
     const examples=['Chris','Joshua','Ashley','Kevin','Shane','Spencer','J.D.','Guest'];
@@ -197,13 +208,13 @@
     const names=practice?inputs.map((name,i)=>demo?examples[i]:name||'Player '+(i+1)):
       state.assignments.map(a=>playerName(a.playerIdx));
     const file=roster(names), all=program(file,practice);
-    const scenes=fruitOnly?all.filter(s=>s.prelude||s.rise||s.gold):all;
+    const scenes=moods?moodScenes():fruitOnly?all.filter(s=>s.prelude||s.rise||s.gold):all;
     if(fruitOnly)scenes.at(-1).final=true;
     const dialog=document.createElement('dialog');
     dialog.id='procession';
     dialog.setAttribute('aria-label',practice?'Opening rehearsal':'Galactic Council opening ceremony');
     dialog.innerHTML=`${window.CouncilStage?.scenery()||'<div class="pc-sky"></div>'}
-      <header><b>${demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
+      <header><b>${moods?'Mood test':demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
       <div class="pc-frame" aria-live="polite" aria-atomic="true"></div>
       <footer><button data-voice></button><button data-score aria-label="Ceremony sound effects"></button><button data-hold>Pause</button><button data-next>Next ›</button></footer>`;
     document.body.append(dialog);
@@ -238,7 +249,7 @@
       const name=scene.seat?.name;
       return ((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
     }
-    const delivery=scene=>scene.prelude?'deadpan':scene.gold||scene.rise?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
+    const delivery=scene=>scene.mood?({composed:'opening-sting',intrigued:'flavor-ambush',suspicious:'suspicious-approval',irritated:'deadpan',unstable:'council-meltdown',gold:'achievement-hijack'})[scene.mood]:scene.prelude?'deadpan':scene.gold||scene.rise?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
     // Only prepare the next audible cue. Wait for its writing pass and never
     // let a late result overwrite a caption that is already on screen.
     let welcomeReady,linesReady;
@@ -299,7 +310,6 @@
       councilSpeak(text,'opening',ended,
         provider=>{
           if(token!==serial)return;
-          stage?.listen(councilVoiceSource);
           voice.textContent=provider==='cartesia'?'Cartesia':provider==='openai-fallback'?'OpenAI voice':'AI voice';
           prepareNext(index+1);
           wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600));
@@ -368,7 +378,7 @@
     dialog.showModal();active=true;markVoice();
     // Warm up the local voice list in case the remote service is unavailable.
     if(!silent)window.speechSynthesis?.getVoices();
-    if(!fruitOnly){
+    if(!fruitOnly&&!moods){
       welcomeReady=writeWelcome(scenes[1],file.seats.length,abort.signal);
       linesReady=writeLines(file.seats,abort.signal);
       if(practice)playCouncilStinger();
@@ -378,6 +388,7 @@
   $('#procession-panel').hidden=false;
   $('#procession-rehearse').onclick=()=>play(true);
   $('#procession-fruit').onclick=()=>play(true,true);
+  $('#procession-moods').onclick=()=>play(true,false,true);
   window.CouncilProcession={start(){
     try{play(false)}catch(error){
       console.warn('Using classic opening',error);

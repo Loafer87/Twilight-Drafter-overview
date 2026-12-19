@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="styles-q.css">
 <link rel="stylesheet" href="styles-r.css">
 <link rel="stylesheet" href="procession.css">
+<link rel="preload" as="image" href="golden-banana.webp">
 </head>
 <body>
 <canvas id="space"></canvas><div class="aurora"></div>
@@ -43,6 +44,7 @@
           <span>Summon the delegates and present the Golden Banana before the first pick.</span>
           <button type="button" id="procession-rehearse">▷ Rehearse opening</button>
           <button type="button" id="procession-fruit">♛ Rehearse coronation</button>
+          <button type="button" id="procession-moods">◉ Rehearse moods</button>
           <small>Leave all names blank to rehearse with the crew. No game recorded.</small>
         </section><div class="section-label names-label">Council Members</div><div class="names" id="names"></div><div class="seedbox"><span>Draft Seed</span><code id="seedText"></code><button id="rerollSeed" title="Generate new seed">↻ New</button></div><button class="launch" id="launchBtn">⬡ Convene the Galactic Council ⬡</button></div>
       </div>
@@ -55,7 +57,7 @@
 </div>
 <div class="modal" id="modal"><div class="modal-card"><button class="modal-close" id="modalClose">×</button><div id="modalBody"></div></div></div>
 <div class="ceremony" id="ceremony" aria-live="assertive"><div class="ceremony-rays"></div><div class="ceremony-inner"><div class="ceremony-prelude" id="ceremonyPrelude">The choice is sealed</div><div class="ceremony-sigil" id="ceremonySigil"></div><div class="ceremony-kicker">Faction Selected</div><div class="ceremony-player" id="ceremonyPlayer"></div><div class="ceremony-name" id="ceremonyName"></div><div class="ceremony-line"></div><div class="ceremony-copy">The galaxy has witnessed your decision</div><button class="ceremony-continue" id="ceremonyContinue" disabled>Continue to Council Intelligence →</button></div></div>
-<div class="council-intel" id="councilIntel" aria-live="polite"><div class="intel-frame"><div class="intel-status"><b>COUNCIL INTELLIGENCE // UNSOLICITED ANALYSIS</b><span class="intel-source" id="intelSource">LOCAL CHAOS ENGINE</span></div><div class="intel-orb"></div><div class="intel-kicker">Behavioral Assessment</div><div class="intel-title">Council Intelligence</div><div class="intel-subject" id="intelSubject"></div><div class="intel-text" id="intelText"></div><div class="intel-achievement" id="intelAchievement" hidden></div><div class="intel-actions"><button class="intel-continue" id="intelContinue" disabled>Summon Next Delegation →</button></div></div></div>
+<div class="council-intel" id="councilIntel" aria-live="polite"><div class="intel-frame"><div class="intel-status"><b>COUNCIL INTELLIGENCE // UNSOLICITED ANALYSIS</b><span class="intel-source" id="intelSource">LOCAL CHAOS ENGINE</span></div><div class="intel-orb council-lens" data-mood="composed"></div><div class="intel-kicker">Behavioral Assessment</div><div class="intel-title">Council Intelligence</div><div class="intel-subject" id="intelSubject"></div><div class="intel-text" id="intelText"></div><div class="intel-achievement" id="intelAchievement" hidden></div><div class="intel-actions"><button class="intel-continue" id="intelContinue" disabled>Summon Next Delegation →</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="data.js"></script>
 <script src="core.js"></script>
@@ -71,6 +73,7 @@
 <script src="effects.js"></script>
 <script src="soundtrack.js"></script>
 <script src="council-context.js"></script>
+<script src="council-lens.js"></script>
 <script src="council-voice.js"></script>
 <script src="council-impatience.js"></script>
 <script src="council-observer.js"></script>

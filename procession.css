@@ -112,15 +112,15 @@ body:has(#procession[open]) {overflow:hidden}
 .pc-sun {z-index:-3;opacity:0;transition:opacity .6s;overflow:hidden;background:radial-gradient(ellipse at 50% 39%,#ffe08d 0,#ed921377 12%,#87370055 30%,transparent 66%)}
 .pc-sun:before {position:absolute;content:"";width:200vmax;height:200vmax;top:calc(39% - 100vmax);left:calc(50% - 100vmax);background:repeating-conic-gradient(#ffde741c 0deg,transparent 2.2deg,transparent 5deg,#ffc95310 7deg,transparent 8deg,transparent 12deg);mask-image:radial-gradient(closest-side,black 0%,transparent 45%);animation:pc-turn 58s linear infinite}
 .pc-sentinel {
-  position:absolute;top:6.6%;left:50%;width:min(24vh,28vw);transform:translate(-50%,-50%);
+  position:absolute;top:6.6%;left:50%;width:min(8vh,15vw);transform:translate(-50%,-50%);
   pointer-events:none;transition:width .9s cubic-bezier(.2,.8,.25,1),top .9s cubic-bezier(.2,.8,.25,1),opacity .52s;
-  height:auto;aspect-ratio:2/1;filter:drop-shadow(0 0 7px #7c5cff55);
+  height:auto;aspect-ratio:1;
 }
-.pc-awake .pc-sentinel,.pc-blackout .pc-sentinel {top:29%;width:min(76vw,64vh)}
+.pc-awake .pc-sentinel,.pc-blackout .pc-sentinel {top:29%;width:min(37vw,21vh)}
 .pc-eye-space {height:28vh}
 .pc-blackout .pc-eclipse {opacity:1}
 .pc-blackout .pc-flight {opacity:.065}
-.pc-blackout .pc-sentinel {top:34%;width:min(78vw,58vh)}
+.pc-blackout .pc-sentinel {top:34%;width:min(36vw,20vh)}
 .pc-blackout article {padding-top:24vh}
 .pc-blackout .pc-tag,.pc-blackout h2 {display:none}
 .pc-blackout .pc-frame p {font:600 clamp(24px,min(4vw,5vh),54px)/1.35 'Cinzel',Georgia,serif;max-width:25em}
@@ -151,16 +151,13 @@ body:has(#procession[open]) {overflow:hidden}
 .pc-out .pc-frame article .pc-seal,.pc-out .pc-frame article .pc-regalia {animation:pc-fold .53s cubic-bezier(.65,0,.62,1) both}
 .pc-royal .pc-sun {opacity:1}
 #procession.pc-royal {--shine:255,165,14;--rim:255,198,72;--metal:#ffe5a4;background:#170900}
-.pc-royal .pc-sentinel {filter:drop-shadow(0 0 7px #ffa82255)}
 .pc-royal .pc-frame article .pc-regalia {
-  display:block;width:min(62vh,90vw);margin:0 auto 1.25vh;
+  display:block;width:min(67vh,89vw);margin:0 auto 1.25vh;
   filter:drop-shadow(0 0 16px #ffd24066);animation:pc-throne .87s cubic-bezier(.22,.8,.3,1.12) both;
 }
-.pc-royal .pc-wings {transform-box:fill-box;transform-origin:center;animation:pc-wings 1.12s cubic-bezier(.12,.8,.16,1.12) both}
-.pc-royal .pc-diadem {animation:pc-crown .68s .3s cubic-bezier(.48,.01,.22,1.25) both}
 .pc-royal .pc-frame h2 {background:linear-gradient(#fff8ca 10%,#ffe190 48%,#ffbe30 72%,#fff5a1);color:transparent;background-clip:text;text-shadow:none;filter:drop-shadow(0 4px 10px #501b03)}
 .pc-royal .pc-frame article p {margin-inline:auto;max-width:38em;text-shadow:0 2px 8px #000}
-.pc-rise .pc-frame article .pc-regalia {width:min(79vh,90vw)}
+.pc-rise .pc-frame article .pc-regalia {width:min(84vh,89vw)}
 .pc-rise .pc-frame h2 {font-size:clamp(46px,min(10vw,12vh),158px);letter-spacing:.09em}
 .pc-out.pc-royal .pc-frame article .pc-regalia {animation:pc-fade .32s both}
 .pc-paused .pc-dial,.pc-paused .pc-sun:before {animation-play-state:paused}
@@ -170,14 +167,12 @@ body:has(#procession[open]) {overflow:hidden}
 @keyframes pc-fold {0%{opacity:1}75%{opacity:1;transform:scale(.055);filter:brightness(6) drop-shadow(0 0 50px #fff)}100%{opacity:0;transform:scale(0)}}
 @keyframes pc-fade {to{opacity:0;transform:translateY(-8px)}}
 @keyframes pc-throne {from{opacity:0;transform:translateY(9vh) scale(.3)}}
-@keyframes pc-wings {from{transform:scaleX(.22)}}
-@keyframes pc-crown {from{opacity:0;transform:translateY(-135px) rotate(-12deg)}}
 @keyframes pc-horizon {from{transform:scaleX(.03);opacity:.2}}
 @media(max-width:670px){
   #procession header {min-height:78px;font-size:11px;letter-spacing:.11em}
   #procession header span {display:block;margin-top:32px;font-size:10px;letter-spacing:.03em;max-width:32vw}
   #procession header button {padding:5px 9px;font-size:13px}
-  .pc-sentinel {top:39px;width:30vw}
+  .pc-sentinel {top:39px;width:48px}
   .pc-eye-space {height:21vh}
   #procession footer {gap:5px;padding-inline:4px}
   #procession footer button {min-width:0;font-size:14px;padding:8px 9px}
@@ -188,16 +183,66 @@ body:has(#procession[open]) {overflow:hidden}
 @media(max-height:650px){
   #procession header {min-height:60px;padding-block:4px}
   #procession header span {display:none}
-  .pc-sentinel {top:30px;width:110px}
+  .pc-sentinel {top:30px;width:38px}
   .pc-person .pc-seal,.pc-seal {width:16vh}
   .pc-frame p {font-size:16px}
   .pc-frame h2 {font-size:clamp(26px,6vh,40px)}
   .pc-frame .pc-tag,.pc-role {font-size:14px}
   .pc-person .pc-frame dl {margin:5px auto}
-  .pc-royal .pc-frame article .pc-regalia {width:47vh}
+  .pc-royal .pc-frame article .pc-regalia {width:min(50vh,88vw)}
 }
 @media(prefers-reduced-motion:reduce){
   #procession *,#procession *:before {animation:none!important;transition:none!important}
 }
 
 .pc-dial {transform-box:fill-box;transform-origin:center}
+/* The lens uses the same specular highlight, glass and offset arcs in every view. */
+@property --lens-tone { syntax:"<color>";inherits:true;initial-value:#c353ff }
+.council-lens {--lens-tone:#c353ff;--spin:6s}
+.council-lens[data-mood="intrigued"] {--lens-tone:#22e7ff;--spin:4s}
+.council-lens[data-mood="suspicious"] {--lens-tone:#ffa214;--spin:7s}
+.council-lens[data-mood="irritated"] {--lens-tone:#ff5717;--spin:2.8s}
+.council-lens[data-mood="unstable"] {--lens-tone:#ff174c;--spin:1.3s}
+.council-lens[data-mood="gold"] {--lens-tone:#ffda55;--spin:8s}
+#procession .council-lens,#councilIntel .council-lens,.incident-orb.council-lens {
+  --glow:color-mix(in srgb,var(--lens-tone) 45%,transparent);
+  --glass:color-mix(in srgb,var(--lens-tone) 34%,#0c0419);
+  --glint:color-mix(in srgb,var(--lens-tone) 32%,white);
+  border-radius:50%;isolation:isolate;flex:none;
+  background:radial-gradient(circle at 42% 38%,#fff 0%,var(--glint) 4%,var(--lens-tone) 10%,var(--glass) 39%,#0a0415 71%);
+  box-shadow:0 0 0 1px var(--glow),0 0 calc(42px + var(--speech,0)*60px) var(--glow),inset 0 0 18px #0009;
+  filter:brightness(calc(1 + var(--speech,0)*.65));animation:none;
+  transition:--lens-tone .65s,width .84s ease-in-out,top .84s ease-in-out,opacity .4s;
+}
+#procession .council-lens:before,#councilIntel .council-lens:before,.incident-orb.council-lens:before {
+  content:"";position:absolute;inset:-14%;border-radius:50%;border:1px solid var(--glow);
+  border-top-color:var(--lens-tone);border-right-color:color-mix(in srgb,var(--lens-tone) 28%,#a2ccff);
+  animation:pc-turn var(--spin) linear infinite;box-shadow:0 0 26px var(--glow);
+}
+#procession .council-lens:after,#councilIntel .council-lens:after,.incident-orb.council-lens:after {
+  content:"";position:absolute;inset:20%;border-radius:50%;border:1px solid #ffffff32;
+  box-shadow:0 0 16px var(--glow),inset 0 0 13px var(--glow);
+  animation:pc-breathe 2.1s ease-in-out infinite alternate;
+  transform:scale(calc(1 + var(--speech,0)*.17));
+}
+@keyframes pc-breathe {from{opacity:.58}to{opacity:1}}
+#procession .council-lens[data-mood="unstable"]:after,#councilIntel .council-lens[data-mood="unstable"]:after {animation-duration:.36s}
+#procession.pc-paused .council-lens:before,#procession.pc-paused .council-lens:after {animation-play-state:paused}
+.incident-orb {height:40px;width:40px;position:relative;margin:0 auto 18px}
+#councilImpatience .incident-orb {float:left;width:29px;height:29px;margin:6px 20px 7px 6px}
+.pc-regalia {position:relative}
+.pc-regalia img {display:block;width:100%;height:auto;filter:drop-shadow(0 8px 8px #250e02b5)}
+.pc-regalia:after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  mask:url('golden-banana.webp') center/contain no-repeat;
+  background:linear-gradient(110deg,transparent 39%,#fffff241 44%,#fffde2b3 48%,transparent 53%) 115% 0/290% 100% no-repeat;
+  mix-blend-mode:screen;animation:pc-gleam 2.4s .48s cubic-bezier(.2,.45,.55,.95) both;
+}
+@keyframes pc-gleam {to{background-position:-15% 0}}
+#procession-panel button {margin:0 5px 6px 0;padding:8px 12px}
+#procession-panel small {display:block}
+@media(prefers-reduced-motion:reduce){
+  #procession .council-lens,#councilIntel .council-lens,.incident-orb.council-lens {transition:none;filter:none}
+  #procession .council-lens:before,#procession .council-lens:after,#councilIntel .council-lens:before,#councilIntel .council-lens:after,.incident-orb.council-lens:before,.incident-orb.council-lens:after {animation:none;transform:none}
+  .pc-regalia:after {display:none}
+}
