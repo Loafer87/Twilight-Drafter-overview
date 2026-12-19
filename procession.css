@@ -97,3 +97,112 @@ body:has(#procession[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   #procession *,#procession *:before {animation:none!important}
 }
+
+/* The eye lives outside the articles so it keeps watching during a cut. */
+#procession {transition:background-color .72s}
+#procession header {min-height:clamp(82px,12vh,152px)}
+#procession header b {text-align:left}
+#procession header span {left:4vw;transform:none;margin-top:41px;font-size:12px;color:#d9cde7}
+#procession .pc-sky:before {display:none}
+#procession .pc-sky {transition:opacity .7s,transform 1.15s}
+#procession .pc-flight,.pc-eclipse,.pc-sun {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pc-flight {z-index:-1;transition:opacity .6s}
+.pc-sky {z-index:-4}
+.pc-eclipse {z-index:-2;background:#030209;opacity:0;transition:opacity .7s}
+.pc-sun {z-index:-3;opacity:0;transition:opacity .6s;overflow:hidden;background:radial-gradient(ellipse at 50% 39%,#ffe08d 0,#ed921377 12%,#87370055 30%,transparent 66%)}
+.pc-sun:before {position:absolute;content:"";width:200vmax;height:200vmax;top:calc(39% - 100vmax);left:calc(50% - 100vmax);background:repeating-conic-gradient(#ffde741c 0deg,transparent 2.2deg,transparent 5deg,#ffc95310 7deg,transparent 8deg,transparent 12deg);mask-image:radial-gradient(closest-side,black 0%,transparent 45%);animation:pc-turn 58s linear infinite}
+.pc-sentinel {
+  position:absolute;top:6.6%;left:50%;width:min(24vh,28vw);transform:translate(-50%,-50%);
+  pointer-events:none;transition:width .9s cubic-bezier(.2,.8,.25,1),top .9s cubic-bezier(.2,.8,.25,1),opacity .52s;
+  filter:drop-shadow(0 0 var(--aura,6px) #8b78ff99) brightness(var(--lit,1));
+}
+.pc-sentinel svg {display:block;width:100%}
+.pc-sentinel .pc-pupil,.pc-sentinel .pc-iris,.pc-sentinel .pc-lids {transform-box:view-box;transform-origin:center}
+.pc-sentinel .pc-pupil {transform:scale(var(--aperture,1))}
+.pc-sentinel .pc-iris {transform:scale(var(--focus,1))}
+.pc-sentinel .pc-lids {transform:scaleY(var(--lids,1))}
+.pc-awake .pc-sentinel,.pc-blackout .pc-sentinel {top:32%;width:min(64vw,60vh)}
+.pc-eye-space {height:28vh}
+.pc-blackout .pc-eclipse {opacity:1}
+.pc-blackout .pc-flight {opacity:.065}
+.pc-blackout .pc-sentinel {top:34%;width:min(64vw,52vh)}
+.pc-blackout article {padding-top:24vh}
+.pc-blackout .pc-tag,.pc-blackout h2 {display:none}
+.pc-blackout .pc-frame p {font:600 clamp(24px,min(4vw,5vh),54px)/1.35 'Cinzel',Georgia,serif;max-width:25em}
+.pc-blackout .pc-frame p:before {display:none}
+.pc-blackout .pc-sky {opacity:0}
+.pc-blackout .pc-eclipse:after {content:"";position:absolute;top:79%;left:20%;width:60%;height:2px;background:linear-gradient(90deg,transparent,#df8a18aa 42%,#fff5c8 50%,#df8a18aa 58%,transparent);box-shadow:0 0 20px #ffbd3144;animation:pc-horizon 4s ease-in both}
+.pc-frame article {animation:none}
+.pc-frame {padding:1vh 5vw 3vh}
+.pc-frame h2 {font-size:clamp(32px,min(5.8vw,8.8vh),105px)}
+.pc-frame p {font-size:clamp(18px,min(2vw,3.35vh),36px);margin-top:1.9vh}
+.pc-frame dl {margin-top:1.8vh}
+.pc-seal {width:min(26vh,48vw)}
+.pc-person .pc-seal {width:min(20vh,44vw)}
+.pc-frame article>* {animation:pc-arrive .52s .31s ease-out both}
+.pc-frame article .pc-seal {animation:pc-assemble .85s cubic-bezier(.16,.75,.18,1) both}
+.pc-frame article h2 {animation-delay:.53s}
+.pc-frame article .pc-role {animation-delay:.87s}
+.pc-frame article dl div {animation:pc-arrive .35s 1.03s ease-out both}
+.pc-frame article dl div:nth-child(2) {animation-delay:1.19s}
+.pc-frame article dl div:nth-child(3) {animation-delay:1.35s}
+.pc-frame article .pc-foot {animation-delay:1.5s}
+.pc-frame article p {animation-delay:1.24s}
+.pc-person .pc-frame article p {animation-delay:1.73s}
+.pc-blackout .pc-frame article p,.pc-awake .pc-frame article p {animation-delay:.56s}
+.pc-out .pc-sky {transform:scale(1.07)}
+.pc-out .pc-frame article>* {animation:pc-fade .28s ease-in both}
+.pc-out .pc-frame article h2 {animation:pc-dust .4s .06s both}
+.pc-out .pc-frame article .pc-seal,.pc-out .pc-frame article .pc-regalia {animation:pc-fold .53s cubic-bezier(.65,0,.62,1) both}
+.pc-royal .pc-sun {opacity:1}
+#procession.pc-royal {--shine:255,165,14;--rim:255,198,72;--metal:#ffe5a4;background:#170900}
+.pc-royal .pc-sentinel {filter:drop-shadow(0 0 var(--aura,6px) #ffa822bf) brightness(var(--lit,1))}
+.pc-royal .pc-frame article .pc-regalia {
+  display:block;width:min(62vh,90vw);margin:0 auto 1.25vh;
+  filter:drop-shadow(0 0 16px #ffd24066);animation:pc-throne .87s cubic-bezier(.22,.8,.3,1.12) both;
+}
+.pc-royal .pc-wings {transform-origin:center;animation:pc-wings 1.12s cubic-bezier(.12,.8,.16,1.12) both}
+.pc-royal .pc-diadem {animation:pc-crown .68s .3s cubic-bezier(.48,.01,.22,1.25) both}
+.pc-royal .pc-frame h2 {background:linear-gradient(#fff8ca 10%,#ffe190 48%,#ffbe30 72%,#fff5a1);color:transparent;background-clip:text;text-shadow:none;filter:drop-shadow(0 4px 10px #501b03)}
+.pc-royal .pc-frame article p {margin-inline:auto;max-width:38em;text-shadow:0 2px 8px #000}
+.pc-rise .pc-frame article .pc-regalia {width:min(79vh,90vw)}
+.pc-rise .pc-frame h2 {font-size:clamp(46px,min(10vw,12vh),158px);letter-spacing:.09em}
+.pc-out.pc-royal .pc-frame article .pc-regalia {animation:pc-fade .32s both}
+.pc-paused .pc-dial,.pc-paused .pc-sun:before {animation-play-state:paused}
+@keyframes pc-arrive {from{opacity:0;transform:translateY(10px);filter:blur(4px)}}
+@keyframes pc-assemble {from{opacity:0;transform:scale(.18) rotate(-17deg);filter:brightness(4) blur(7px)}}
+@keyframes pc-dust {to{opacity:0;transform:translateY(-9px) scale(1.04);filter:blur(6px)}}
+@keyframes pc-fold {0%{opacity:1}75%{opacity:1;transform:scale(.055);filter:brightness(6) drop-shadow(0 0 50px #fff)}100%{opacity:0;transform:scale(0)}}
+@keyframes pc-fade {to{opacity:0;transform:translateY(-8px)}}
+@keyframes pc-throne {from{opacity:0;transform:translateY(9vh) scale(.3)}}
+@keyframes pc-wings {from{transform:scaleX(.22)}}
+@keyframes pc-crown {from{opacity:0;transform:translateY(-135px) rotate(-12deg)}}
+@keyframes pc-horizon {from{transform:scaleX(.03);opacity:.2}}
+@media(max-width:670px){
+  #procession header {min-height:78px;font-size:11px;letter-spacing:.11em}
+  #procession header span {display:block;margin-top:32px;font-size:10px;letter-spacing:.03em;max-width:32vw}
+  #procession header button {padding:5px 9px;font-size:13px}
+  .pc-sentinel {top:39px;width:30vw}
+  .pc-eye-space {height:21vh}
+  #procession footer {gap:5px;padding-inline:4px}
+  #procession footer button {min-width:0;font-size:14px;padding:8px 9px}
+  .pc-frame p {font-size:19px}
+  .pc-tag,.pc-foot {letter-spacing:.12em}
+  .pc-sun:before {animation:none}
+}
+@media(max-height:650px){
+  #procession header {min-height:60px;padding-block:4px}
+  #procession header span {display:none}
+  .pc-sentinel {top:30px;width:110px}
+  .pc-person .pc-seal,.pc-seal {width:16vh}
+  .pc-frame p {font-size:16px}
+  .pc-frame h2 {font-size:clamp(26px,6vh,40px)}
+  .pc-frame .pc-tag,.pc-role {font-size:14px}
+  .pc-person .pc-frame dl {margin:5px auto}
+  .pc-royal .pc-frame article .pc-regalia {width:47vh}
+}
+@media(prefers-reduced-motion:reduce){
+  #procession *,#procession *:before {animation:none!important;transition:none!important}
+}
+
+.pc-dial {transform-box:view-box;transform-origin:center}

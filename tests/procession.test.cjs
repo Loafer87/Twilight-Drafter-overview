@@ -38,7 +38,7 @@ test('rehearsal never creates a profile, session or timer and escapes untrusted 
   const {run,click,frame}=rig(['Josh','<b>visitor</b>']);
   const before=run('JSON.stringify(councilLoadStore())');
   click('#procession-rehearse');
-  click('[data-next]');click('[data-next]');assert.match(frame(),/Vacant Throne/);
+  for(let i=0;i<4;i++)click('[data-next]');assert.match(frame(),/Vacant Throne/);
   click('[data-next]');assert.match(frame(),/Joshua/);assert.match(frame(),/Win rate/);
   click('[data-next]');assert.match(frame(),/&lt;b&gt;visitor/);
   click('[data-next]');click('[data-next]');
@@ -70,7 +70,7 @@ for(const count of [2,4,6,8])test(count+' seats, order screen gates first hand a
 for(const seated of [false,true])test('registered title holder '+(seated?'seated':'absent'),()=>{
   const {run,click,frame}=rig(['Ash',seated?'Chris':'Guest']);
   run("const m=councilLoadStore();m.meta.bananaHolderId=councilFindProfile(m,'Chris').id;councilSaveStore(m)");
-  click('#procession-rehearse');click('[data-next]');click('[data-next]');
+  click('#procession-rehearse');for(let i=0;i<4;i++)click('[data-next]');
   assert.match(frame(),/Chris/);assert.match(frame(),seated?/Title on the line/:/Title protected/);
   click('[data-next]');assert.match(frame(),/Ashley/);
   assert.doesNotMatch(run("councilLoreFor('Chris').join(' ')"),/currently enduring/);
@@ -80,7 +80,7 @@ test('only completed shared games inform a rivalry',()=>{
   run(`const a=councilResolveProfile('One'),b=councilResolveProfile('Two'),s=councilLoadStore();
     for(const status of ['complete','complete','drafted'])s.sessions.push({status,players:[{profileId:a.id},{profileId:b.id}],winnerId:a.id});
     councilSaveStore(s)`);
-  click('#procession-rehearse');for(let i=0;i<3;i++)click('[data-next]');
+  click('#procession-rehearse');for(let i=0;i<5;i++)click('[data-next]');
   assert.match(frame(),/2 recorded games together, One won 2 and Two won 0/);
 });
 test('classic mode still reveals the order before drafting',()=>{
@@ -127,7 +127,7 @@ test('batch writing rejects oversized requests and keeps bad lines off screen',a
 test('blank rehearsal uses sample delegates without filling actual seats',()=>{
   const {run,click,frame}=rig(['','']);
   click('#procession-rehearse');
-  for(let i=0;i<3;i++)click('[data-next]');
+  for(let i=0;i<5;i++)click('[data-next]');
   assert.match(frame(),/Chris/);
   click('[data-exit]');
   run('begin()');

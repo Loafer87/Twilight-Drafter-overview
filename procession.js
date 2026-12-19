@@ -76,11 +76,19 @@
     ];
     const champion=seats.find(s=>s.champion);
     const streak=champion?.h.winStreak||0;
-    scenes.push({gold:true,icon:'banana',tag:'Order of the Golden Banana',title:holder||'Vacant Throne',
-      sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
-      line:champion?'All rise for '+holder+', keeper of the Golden Banana. '+(streak>1?words(streak,'consecutive recorded win')+'. ':'')+'You may now sit down. Especially you, '+holder+'.':
-      holder?holder+' holds the Golden Banana in absentia. Tonight you can win the galaxy. The fruit is beyond your reach.':
-      'The registry names no holder. For once, the Council will leave the matter of succession to the paperwork.'});
+    scenes.push(
+      {prelude:true,tag:'A point of order',title:'',line:'Before we proceed, there is the matter of the fruit.'},
+      {rise:true,tag:'By unanimous decree of the produce aisle',title:'All Rise',line:'All rise.'},
+      {gold:true,tag:'Order of the Golden Banana',title:holder||'Vacant Throne',
+        sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
+        line:champion?holder+'. '+sample([
+          'Sovereign of the Peel. Protector of the Bunch. First of the Slightly Bruised.',
+          'Custodian of the Sacred Curve. Supreme Commander of the Fruit Bowl.',
+          'Chosen by the stars. Crowned by the Council. Priced by the kilogram.'
+        ])+' '+(streak>1?words(streak,'consecutive recorded win')+'. ':'')+'You may all sit. '+holder+', you may stop waving.':
+        holder?holder+' reigns in absentia. You may conquer the galaxy. The banana has diplomatic immunity.':
+        'The throne is vacant. The fruit is under armed guard. Do not make me explain this to the grocer.'}
+    );
     const incident=callback(file);
     if(incident)scenes.push(incident);
     for(const seat of seats){
@@ -148,14 +156,14 @@
   function display(scene,seats,practice){
     let data='';
     if(scene.stats?.length)data='<dl>'+scene.stats.map(([value,label])=>'<div><dt>'+label+'</dt><dd>'+esc(String(value))+'</dd></div>').join('')+'</dl>';
-    if(scene.final)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
+    if(scene.final&&!scene.gold)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
     return `<article>
-      ${scene.icon?seal(scene.icon):''}
+      ${scene.gold||scene.rise?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):''}
       <div class="pc-tag">${esc(scene.tag)}</div>
       <h2 class="${scene.title.length>20?'pc-long':''}">${esc(scene.title)}</h2>
       ${scene.sub?'<div class="pc-role">'+esc(scene.sub)+'</div>':''}
       ${data}
-      <p>${esc(scene.line)}</p>
+      ${scene.rise?'':'<p>'+esc(scene.line)+'</p>'}
       ${scene.foot?'<div class="pc-foot">'+esc(scene.foot)+'</div>':''}
     </article>`;
   }
@@ -180,49 +188,37 @@
     },1500);
     button.addEventListener('pointerleave',()=>clearTimeout(timer),{once:true});
   });
-  // A short rising chord, using the same audio bus as the existing stingers.
-  function salute(){
-    if(typeof musicOn==='undefined'||!musicOn)return;
-    try{
-      ensureAudio();
-      const t=audioCtx.currentTime;
-      [130.81,196,261.63,329.63,392,523.25].forEach((hz,i)=>{
-        const voice=audioCtx.createOscillator(), gain=audioCtx.createGain(), start=t+i*.085;
-        voice.type=i<3?'triangle':'sine';
-        voice.frequency.value=hz;
-        gain.gain.setValueAtTime(.0001,start);
-        gain.gain.exponentialRampToValueAtTime(.022,start+.12);
-        gain.gain.exponentialRampToValueAtTime(.0001,start+2.3);
-        voice.connect(gain);gain.connect(audioCtx.destination);
-        voice.start(start);voice.stop(start+2.4);
-      });
-    }catch{/* Continue on devices without Web Audio. */}
-  }
   let active=false;
-  function play(practice){
+  function play(practice,fruitOnly=false){
     if(active)return;
     const inputs=[...document.querySelectorAll('#names input')].map(el=>el.value.trim());
     const examples=['Chris','Joshua','Ashley','Kevin','Shane','Spencer','J.D.','Guest'];
     const demo=practice && !inputs.some(Boolean);
     const names=practice?inputs.map((name,i)=>demo?examples[i]:name||'Player '+(i+1)):
       state.assignments.map(a=>playerName(a.playerIdx));
-    const file=roster(names), scenes=program(file,practice);
+    const file=roster(names), all=program(file,practice);
+    const scenes=fruitOnly?all.filter(s=>s.prelude||s.rise||s.gold):all;
+    if(fruitOnly)scenes.at(-1).final=true;
     const dialog=document.createElement('dialog');
     dialog.id='procession';
     dialog.setAttribute('aria-label',practice?'Opening rehearsal':'Galactic Council opening ceremony');
-    dialog.innerHTML=`<div class="pc-sky" aria-hidden="true"></div>
+    dialog.innerHTML=`${window.CouncilStage?.scenery()||'<div class="pc-sky"></div>'}
       <header><b>${demo?'Sample crew':practice?'Rehearsal':'Collins Prime'}</b><span></span><button data-exit>${practice?'Exit':'Skip to order'}</button></header>
       <div class="pc-frame" aria-live="polite" aria-atomic="true"></div>
-      <footer><button data-voice></button><button data-hold>Pause</button><button data-next>Next ›</button></footer>`;
+      <footer><button data-voice></button><button data-score aria-label="Ceremony sound effects"></button><button data-hold>Pause</button><button data-next>Next ›</button></footer>`;
     document.body.append(dialog);
     const get=s=>dialog.querySelector(s), frame=get('.pc-frame'),next=get('[data-next]'),
       hold=get('[data-hold]'),voice=get('[data-voice]'),skip=get('[data-exit]');
     const abort=new AbortController();
+    const stage=window.CouncilStage?.create(dialog);
+    const motion=stage&&!stage.reduced;
+    const quiet=value=>{if(typeof hushScore==='function')hushScore(value)};
+    let transition,leadIn,pending=null;
     let index=-1,timer,serial=0,paused=false,silent=!councilVoiceEnabled,closed=false;
     let device=false,utterance=null;
     const markVoice=()=>{voice.textContent=silent?'Voice off':device?'Device voice':'Voice on';voice.setAttribute('aria-pressed',String(!silent))};
     const stop=()=>{
-      serial++;clearTimeout(timer);councilStopVoice();
+      serial++;clearTimeout(timer);clearTimeout(leadIn);stage?.listen(null);councilStopVoice();
       if(utterance){
         utterance.onend=utterance.onerror=null;
         window.speechSynthesis.cancel();utterance=null;
@@ -231,7 +227,7 @@
     function finish(){
       if(closed)return;
       closed=true;
-      stop();abort.abort();dialog.close();dialog.remove();active=false;
+      clearTimeout(transition);stop();stage?.close();quiet(false);abort.abort();dialog.close();dialog.remove();active=false;
       if(!practice&&state.phase==='order'){
         state.phase='pick';
         renderPick();
@@ -242,14 +238,14 @@
       const name=scene.seat?.name;
       return ((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
     }
-    const delivery=scene=>scene.gold?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
+    const delivery=scene=>scene.prelude?'deadpan':scene.gold||scene.rise?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
     // Only prepare the next audible cue. Wait for its writing pass and never
     // let a late result overwrite a caption that is already on screen.
     let welcomeReady,linesReady;
     async function prepareNext(i){
       const upcoming=scenes[i];
       if(!upcoming||typeof councilFetchSpeechBytes!=='function')return;
-      if(i===1)await welcomeReady;
+      if(i===1&&!fruitOnly)await welcomeReady;
       if(upcoming.seat)await linesReady;
       if(closed||silent||device||paused||index!==i-1||upcoming.audio)return;
       const text=spokenText({...upcoming,line:upcoming.seat?.line||upcoming.line});
@@ -263,8 +259,13 @@
         timer=setTimeout(()=>{if(serial===token&&!paused)go(index+1)},delay);
       };
       const text=spokenText(scene);
-      const duration=Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
-      if(silent){wait(duration);return}
+      const duration=scene.rise?2000:scene.prelude?4300:Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
+      const tail=scene.prelude?1890:scene.rise?1050:scene.gold?1350:430;
+      function ended(){
+        if(token!==serial)return;
+        stage?.listen(null);councilRestoreMusic();wait(tail);
+      }
+      if(silent){wait(duration+(scene.prelude?2000:0));return}
       wait(duration+4000);
       const textOnly=()=>{if(token===serial){silent=true;markVoice();wait(duration)}};
       function failed(){
@@ -279,10 +280,13 @@
           utterance=new SpeechSynthesisUtterance(text);
           utterance.voice=local;utterance.lang=local.lang;
           utterance.rate=.97;utterance.volume=Math.min(1,councilVoiceVolume);
-          utterance.onstart=()=>{if(token===serial)duckMusic(duration/1000+2)};
+          utterance.onstart=()=>{
+            if(token!==serial)return;
+            stage?.listen(null,true);duckMusic(duration/1000+2);
+          };
           utterance.onend=()=>{
             if(token!==serial)return;
-            utterance=null;councilRestoreMusic();wait(850);
+            utterance=null;ended();
           };
           utterance.onerror=()=>{
             if(token!==serial)return;
@@ -292,9 +296,10 @@
         }catch{textOnly()}
       }
       if(device){failed();return}
-      councilSpeak(text,'opening',()=>{if(token===serial){councilRestoreMusic();wait(850)}},
+      councilSpeak(text,'opening',ended,
         provider=>{
           if(token!==serial)return;
+          stage?.listen(councilVoiceSource);
           voice.textContent=provider==='cartesia'?'Cartesia':provider==='openai-fallback'?'OpenAI voice':'AI voice';
           prepareNext(index+1);
           wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600));
@@ -303,15 +308,27 @@
     }
     function go(i){
       if(closed)return;
+      if(pending!==null)return;
       stop();
       if(i>=scenes.length){finish();return}
-      index=i;
+      if(scenes[i].prelude)quiet(true);
+      if(motion&&index>=0&&!paused){
+        stage.leave(scenes[i]);pending=i;
+        // The prelude already includes a two-second blackout. Do not add a second pause.
+        const delay=scenes[index].prelude?0:scenes[index].rise?340:610;
+        transition=setTimeout(()=>show(i),delay);
+      }else show(i);
+    }
+    function show(i){
+      if(closed)return;
+      pending=null;index=i;
       const scene=scenes[i];
       // Freeze the caption and speech together even if a response arrives mid-scene.
       if(scene.seat){scene.line=scene.seat.line;scene.generated=scene.seat.generated}
       scenes[i]={...scene};
       markVoice();
-      if(scene.gold&&!paused)salute();
+      quiet(Boolean(scene.prelude||scene.rise));
+      stage?.enter(scene);
       dialog.classList.toggle('pc-gold',!!scene.gold);
       dialog.classList.toggle('pc-person',!!scene.seat);
       frame.innerHTML=display(scene,file.seats,practice);frame.scrollTop=0;
@@ -320,20 +337,30 @@
       skip.hidden=!!scene.final&&!practice;
       next.textContent=scene.final?(practice?'Back to setup':'Begin draft ›'):'Next ›';
       next.focus({preventScroll:true});
-      if(!paused)narrate();
+      if(!paused){
+        if(!stage||!i)narrate();
+        else leadIn=setTimeout(narrate,scene.rise?1350:scene.gold?1150:motion?940:0);
+      }
     }
     next.onclick=()=>go(index+1);
-    skip.onclick=()=>practice?finish():go(scenes.length-1);
+    function skipToOrder(){
+      if(practice){finish();return}
+      clearTimeout(transition);pending=null;stop();stage?.pause(true);stage?.pause(false);
+      paused=false;hold.textContent='Pause';show(scenes.length-1);
+    }
+    skip.onclick=skipToOrder;
     hold.onclick=()=>{
       paused=!paused;hold.textContent=paused?'Resume':'Pause';
+      stage?.pause(paused);
+      if(paused&&pending!==null){clearTimeout(transition);show(pending)}
       if(scenes[index].final&&!paused){hold.hidden=true;next.focus({preventScroll:true})}
       if(paused)stop();else narrate();
     };
     voice.onclick=()=>{
       stop();if(silent&&!councilVoiceEnabled)councilToggleVoice();
-      silent=!silent;markVoice();if(!paused)narrate();
+      silent=!silent;markVoice();if(!paused&&pending===null)narrate();
     };
-    dialog.oncancel=e=>{e.preventDefault();if(practice)finish();else if(!scenes[index].final)go(scenes.length-1)};
+    dialog.oncancel=e=>{e.preventDefault();if(practice||!scenes[index].final)skipToOrder()};
     dialog.addEventListener('keydown',e=>{
       if(e.repeat&&['Enter',' ','ArrowRight'].includes(e.key))e.preventDefault();
       else if(e.key==='ArrowRight'&&!scenes[index].final){e.preventDefault();go(index+1)}
@@ -341,13 +368,16 @@
     dialog.showModal();active=true;markVoice();
     // Warm up the local voice list in case the remote service is unavailable.
     if(!silent)window.speechSynthesis?.getVoices();
-    welcomeReady=writeWelcome(scenes[1],file.seats.length,abort.signal);
-    linesReady=writeLines(file.seats,abort.signal);
-    if(practice)playCouncilStinger();
+    if(!fruitOnly){
+      welcomeReady=writeWelcome(scenes[1],file.seats.length,abort.signal);
+      linesReady=writeLines(file.seats,abort.signal);
+      if(practice)playCouncilStinger();
+    }else {try{ensureAudio()}catch{}}
     go(0);
   }
   $('#procession-panel').hidden=false;
   $('#procession-rehearse').onclick=()=>play(true);
+  $('#procession-fruit').onclick=()=>play(true,true);
   window.CouncilProcession={start(){
     try{play(false)}catch(error){
       console.warn('Using classic opening',error);
