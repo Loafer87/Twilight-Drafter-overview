@@ -137,3 +137,42 @@ html:has(#galaxy[open],#mulliganRuling.open,#mulliganAssassination.open){overflo
   .gx-star b{max-width:19vw}
 }
 
+
+/* The same player and faction stay in frame as each transmission arrives. */
+#galaxy.gx-on-air .gx-info{max-height:69dvh;overflow-y:auto;overflow-x:hidden;pointer-events:auto;scrollbar-width:thin;padding:6px 10px 6px 6px;scrollbar-color:#aa987a55 transparent}
+#galaxy.gx-on-air .gx-label{display:none}
+#galaxy.gx-on-air .gx-player{margin-top:0}
+#galaxy.gx-on-air h2{font-size:clamp(26px,min(3.65vw,6.1vh),84px)}
+#galaxy.gx-on-air .gx-line{margin:2.2vh 0 1.65vh}
+#galaxy.gx-on-air .gx-track{margin-top:2.6vh}
+#galaxy.gx-on-air .gx-voice{letter-spacing:.2em;gap:15px;color:#e6deee}
+#galaxy.gx-on-air .council-lens{width:clamp(32px,3vw,60px);height:auto;aspect-ratio:1}
+#galaxy .gx-script h3{font:600 clamp(19px,min(2.05vw,3.6vh),44px)/1.2 Cinzel,serif;margin:.8vh 0;letter-spacing:.018em;color:var(--gx);text-wrap:balance;overflow-wrap:anywhere}
+#galaxy .gx-script p{line-height:1.27;white-space:pre-line}
+#galaxy .gx-award :is(.gx-voice,h3,strong){color:#ffde8e}
+#galaxy .gx-award h3{text-shadow:0 0 28px #ffc14e54}
+#galaxy .gx-script .gx-detail{font-size:clamp(16px,min(1.52vw,2.52vh),30px);color:#e7dacc}
+#galaxy .gx-detail strong{margin-right:.45em;text-transform:uppercase;font-size:.8em;letter-spacing:.1em}
+#galaxy.gx-chart.gx-on-air .gx-info>:not(.gx-script){animation:none}
+@media(prefers-reduced-motion:no-preference){
+  #galaxy.gx-chart.gx-on-air .gx-info>.gx-script{animation:gx-copy .6s both}
+  #galaxy .gx-award h3{animation:gx-name .8s .12s both}
+}
+@media(max-width:759px),(max-aspect-ratio:1/1){
+  #galaxy.gx-on-air .gx-info{top:49%;max-height:calc(50dvh - 104px);padding:4px}
+  #galaxy.gx-on-air h2{font-size:clamp(19px,min(6.2vw,3.35dvh),36px)}
+  #galaxy.gx-on-air .gx-line{margin:.9vh auto}
+  #galaxy.gx-on-air .gx-player{font-size:15px}
+  #galaxy.gx-on-air .gx-voice{font-size:11px;gap:8px}
+  #galaxy.gx-on-air .council-lens{width:24px}
+  #galaxy .gx-script h3{font-size:18px;margin:.4vh auto}
+  #galaxy .gx-script p{font-size:16px;line-height:1.16}
+  #galaxy .gx-script .gx-detail{font-size:15px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #galaxy.gx-on-air .gx-info{max-height:63vh;top:49%}
+  #galaxy.gx-on-air h2{font-size:22px}
+  #galaxy.gx-on-air .gx-line{margin:1vh 0}
+  #galaxy .gx-script p{font-size:15px}
+}
+

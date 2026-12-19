@@ -57,7 +57,7 @@ window.GalaxySpace=(()=>{
     });
     const spark=Array.from({length:730},()=>[rnd(),rnd(),rnd(),rnd()]);
     let raf,stamp=0,start=0,switchTime=0,blend=0,map=false,turn=0,lean=0,drag=null;
-    let p,surface,nodes=[],w,h,x,y,R,small,cache,ready=false;
+    let furnace,p,surface,nodes=[],w,h,x,y,R,small,cache,ready=false;
     function resize(){
       w=canvas.clientWidth;h=canvas.clientHeight;
       const dpi=Math.min(devicePixelRatio||1,1.7,2700/w);
@@ -164,6 +164,11 @@ window.GalaxySpace=(()=>{
     function hero(t,r){
       const {kind,tint,seed}=p;
       ctx.save();ctx.translate(x,y);
+      if(p.warSun&&furnace){furnace(t,r,surface);ctx.restore();return}
+      // Move from an oblique close approach into the orbital establishing shot.
+      const approach=1-ease((t-.63)/4.85);
+      ctx.translate(.31*r*approach,-.17*r*approach);
+      r*=1+.36*approach;
       glow(0,0,r*2.72,tint,kind===0?1:.74);
       ctx.save();ctx.shadowColor=tint;ctx.shadowBlur=Math.min(45,r*.22);
       ctx.fillStyle=tint;ctx.beginPath();ctx.arc(0,0,r*.99,0,tau);ctx.fill();ctx.restore();
@@ -188,7 +193,9 @@ window.GalaxySpace=(()=>{
       const count=kind===4?11:kind===1||kind===6?0:kind===0?1:3;
       for(let i=count-1;i>=0;i--){
         const sign=i%2?1:-1,rank=Math.ceil(i/2),px=.24+rank*.3-.28*sin(t*.23);
-        ship(px*r,r*(.39+sign*rank*.2+.06*cos(.4*t)),r*(i?.211/(1+.16*rank):kind===0?.51:.34),.085+sign*.04,t);
+        const near=i===0?1:.35,fly=near*approach;
+        ship((px+1.36*fly)*r,r*(.39+sign*rank*.2+.06*cos(.4*t)+.29*fly),
+          r*(1+fly*1.35)*(i?.211/(1+.16*rank):kind===0?.51:.42),.085+sign*.04+.16*fly,t);
       }
       ctx.restore();
     }
@@ -257,6 +264,7 @@ window.GalaxySpace=(()=>{
     function set(profile,buttons,chart){
       cancelAnimationFrame(raf);p=profile;nodes=buttons;ready=true;
       start=performance.now();switchTime=start-1500;blend=cache=chart?1:0;map=chart;
+      if(!chart&&p.warSun&&!furnace&&window.WarSun)furnace=WarSun.create({ctx,glow,flare,spark,ship},R);
       if(!chart)surface=globe(p,Math.min(680,Math.max(320,Math.round(R*2.4))));
       start=performance.now();
       draw(start);if(!reduced)raf=requestAnimationFrame(loop);
