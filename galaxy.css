@@ -122,3 +122,18 @@
   @keyframes gx-strike{from{transform:rotate(-5deg) scaleX(0)}}
 }
 
+
+html:has(#galaxy[open],#mulliganRuling.open,#mulliganAssassination.open){overflow:hidden}
+:is(#mulliganRuling,#mulliganAssassination){box-sizing:border-box;width:100%;grid-template-columns:minmax(0,1fr);overflow-x:hidden}
+#mulliganRuling .mulligan-ruling-card,#mulliganAssassination .mulligan-assassination-card{box-sizing:border-box;width:min(830px,100%);min-width:0;overflow-wrap:anywhere}
+#galaxy .gx-star b{pointer-events:none}
+#galaxy .gx-voice{display:inline-flex;gap:9px;align-items:center}
+#galaxy .gx-voice .council-lens{position:relative;width:23px;height:23px;display:inline-block;flex:none;margin:0;transform:none;top:auto;left:auto}
+#galaxy .gx-voice .council-lens:before{inset:0}
+@media(max-width:540px){
+  #mulliganRuling .mulligan-ruling-card,#mulliganAssassination .mulligan-assassination-card{padding:20px 14px}
+  #mulliganRuling .mulligan-ruling-text,#mulliganAssassination .mulligan-assassination-text{font-size:17px;line-height:1.28}
+  #mulliganRuling .mulligan-ruling-consequences div{font-size:13px}
+  .gx-star b{max-width:19vw}
+}
+

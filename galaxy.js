@@ -16,21 +16,26 @@ window.CouncilGalaxy=(()=>{
     try{source.stop(audioCtx.currentTime+.15)}catch{}
     if(typeof restoreMusic==='function')restoreMusic();
   }
-  async function cue(p){
+  async function cue(p,control){
     fade();if(!fx)return;
     const ticket=serial,start=performance.now();
     try{
       ensureAudio();
       const clip=await warm(),offset=(performance.now()-start)/1000*p.rate;
-      if(ticket!==serial||!clip||offset>1.6)return;
+      if(ticket!==serial)return;
+      if(!clip||offset>1.6){if(control)control.title='Score unavailable';return}
       const source=audioCtx.createBufferSource(),gain=audioCtx.createGain();
       source.playbackRate.value=p.rate;source.buffer=clip;
       gain.gain.value=(p.kind===7?.26:.53)*(.55+Math.min(.7,soundtrackVolume));
       source.connect(gain);gain.connect(audioCtx.destination);
       if(p.kind!==7)duckMusic(4.6);
       playing={source,gain};
-      source.onended=()=>{source.disconnect();gain.disconnect();if(playing?.source===source)playing=null};
+      source.onended=()=>{
+        source.disconnect();gain.disconnect();
+        if(playing?.source===source){playing=null;if(control)control.title='Faction sound effects'}
+      };
       source.start(0,p.kind*5+offset,4.92-offset);
+      if(control)control.title='Playing '+p.signal;
     }catch{/* A blocked audio device must never block a pick. */}
   }
   function tribunal(second){cue({kind:7,rate:second?.82:1})}
@@ -55,7 +60,7 @@ window.CouncilGalaxy=(()=>{
       pins=get('.gx-pins'),map=get('[data-map]'),read=get('[data-read]'),pick=get('select'),sound=get('[data-fx]');
     let index=rows.length-1,closed=false,chart=mode==='brief',timer,unlock,render,reading=false,voiceToken=0;
     let split=0;
-    const labelSound=()=>{sound.textContent=fx?'FX on':'FX off';sound.setAttribute('aria-pressed',String(fx))};
+    const labelSound=()=>{sound.title='Faction sound effects';sound.textContent=fx?'FX on':'FX off';sound.setAttribute('aria-pressed',String(fx))};
     function stopRead(){
       voiceToken++;
       if(reading)councilStopVoice();
@@ -69,7 +74,7 @@ window.CouncilGalaxy=(()=>{
     const setLabels=()=>{
       map.textContent=chart?'Replay reveal':'View galaxy';
       read.hidden=!chart||!councilVoiceEnabled;
-      next.textContent=live?'Hear the Council ›':mode==='brief'?'Return to chamber':
+      next.textContent=live?'Council ruling ›':mode==='brief'?'Return to chamber':
         rows.length<total?'Next faction ›':split?'Back to setup':'Full briefing ›';
       dialog.classList.toggle('gx-chart',chart);
       pins.inert=!chart;
@@ -81,7 +86,7 @@ window.CouncilGalaxy=(()=>{
         <div class="gx-player">${esc(player)} &nbsp; <span>· &nbsp; Pick ${pad(index+1)}</span></div>
         <h2 class="${f.name.length>23?'gx-long':''}">${esc(f.name)}</h2>
         <div class="gx-line"></div>
-        ${chart?'<div class="gx-sub">Council forecast</div><p>'+esc(GalaxyProfiles.predict(rows,index))+'</p>':
+        ${chart?'<div class="gx-sub gx-voice"><span class="council-lens incident-orb" data-mood="suspicious" aria-hidden="true"></span>Council forecast</div><p>'+esc(GalaxyProfiles.predict(rows,index))+'</p>':
         '<div class="gx-sub">'+esc(E[f.exp].name)+' &nbsp; / &nbsp; '+esc(f.tag)+'</div>'}
         <div class="gx-track" aria-label="${rows.length} of ${total} seats locked">${Array.from({length:total},(_,i)=>'<i style="--ink:'+(rows[i]?profile(rows[i].f).tint:'#514e61')+'" class="'+(i===index?'bright':'')+'"></i>').join('')}<small>${pad(rows.length)} / ${pad(total)}</small></div>`;
       if(pick){
@@ -121,7 +126,7 @@ window.CouncilGalaxy=(()=>{
       if(!chart)dialog.classList.add('gx-arrive');
       render.set(p,buttons,chart);
       if(!chart){
-        cue(p);
+        cue(p,sound);
         if(!reduced)timer=setTimeout(zoomOut,6200);
       }
     }
@@ -162,7 +167,7 @@ window.CouncilGalaxy=(()=>{
           rows[index]={...rows[index],f};chart=false;view();
         };
       }
-      labelSound();sound.onclick=()=>{fx=!fx;labelSound();if(!fx)fade();else if(!chart)cue(profile(rows[index].f))};
+      labelSound();sound.onclick=()=>{fx=!fx;labelSound();if(!fx)fade();else if(!chart)cue(profile(rows[index].f),sound)};
       map.onclick=()=>{if(chart){chart=false;view()}else zoomOut()};
       read.onclick=speak;
       next.onclick=()=>{
@@ -184,9 +189,19 @@ window.CouncilGalaxy=(()=>{
   const classic=showCeremony;
   showCeremony=function(player,f,done){
     if(!$('#gx-enabled').checked||typeof HTMLDialogElement==='undefined')return classic(player,f,done);
-    show('pick',[...current(),{player,f}],state.players,done);
+    const stage=$('#stageScreen');
+    stage.inert=true;
+    show('pick',[...current(),{player,f}],state.players,async()=>{
+      try{await done()}finally{stage.inert=false}
+    });
   };
   function brief(){const rows=current();if(rows.length)show('brief',rows,rows.length)}
+  for(const button of [$('#gx-demo'),$('#gx-appeal'),$('#launchBtn')]){
+    button.addEventListener('pointerdown',()=>{
+      if(!fx)return;
+      try{ensureAudio();warm()}catch{}
+    });
+  }
   $('#gx-demo').onclick=()=>show('practice',[],Math.min(8,Math.max(2,state.players)));
   const originalFinal=renderFinal;
   renderFinal=function(){
