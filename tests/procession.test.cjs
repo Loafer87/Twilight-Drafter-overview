@@ -193,3 +193,45 @@ test('the live service integration is only active for the rehearsal branch',asyn
   assert.equal(sent.length,2);
   assert.equal(res.code,502);
 });
+test('the coronation shortcut keeps the ceremony separate from gameplay, including its two-second silence',()=>{
+  const {run,node,click,frame}=rig(['A','B']);
+  run(`let silentFor=0, blackout=false;
+    function hushScore(on){blackout=on}
+    function setTimeout(f,ms){silentFor=ms}
+    councilVoiceEnabled=true;
+    function councilRestoreMusic(){}
+    function councilSpeak(text,mode,done){done()}`);
+  const before=run('JSON.stringify(councilLoadStore())');
+  click('#procession-fruit');
+  assert.match(frame(),/matter of the fruit/);
+  assert.equal(run('blackout'),true);
+  assert.equal(run('silentFor')+110,2000);
+  click('[data-next]');assert.match(frame(),/All Rise/);
+  click('[data-next]');assert.match(frame(),/Vacant Throne/);
+  assert.equal(run('blackout'),false);
+  assert.equal(node('[data-next]').textContent,'Back to setup');
+  click('[data-next]');
+  assert.equal(run('JSON.stringify(councilLoadStore())'),before);
+  assert.equal(run('councilImpatience'),null);
+});
+
+test('speech energy changes the core radius around a fixed centre and the audio tap is released on close',()=>{
+  let tick,centre=[],taps=0;
+  const noop=()=>{};
+  const g=new Proxy({
+    createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop}),
+    arc(x,y,r){centre=[x,y,r]}
+  },{get:(o,k)=>o[k]||noop});
+  const canvas={clientWidth:600,getContext:()=>g};
+  const env=vm.createContext({window:{addEventListener:noop,removeEventListener:noop},
+    innerWidth:1280,innerHeight:720,devicePixelRatio:1,performance:{now:()=>0},
+    councilVoiceEnabled:true,matchMedia:()=>({matches:false}),requestAnimationFrame:f=>{tick=f},cancelAnimationFrame:noop});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../council-stage.js'),'utf8'),env);
+  const stage=env.window.CouncilStage.create({querySelector:s=>s==='[data-score]'?{setAttribute:noop}:canvas});
+  assert.deepEqual(centre,[0,0,6]);
+  const voice={context:{createAnalyser:()=>({getFloatTimeDomainData:a=>a.fill(.3)})},connect(){taps++},disconnect(){taps--}};
+  stage.listen(voice);tick(100);
+  assert.deepEqual(centre.slice(0,2),[0,0]);
+  assert.ok(centre[2]>6);assert.equal(taps,1);
+  stage.close();assert.equal(taps,0);
+});
