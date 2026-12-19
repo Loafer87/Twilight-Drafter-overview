@@ -126,7 +126,8 @@
   }
   function closeMulliganRuling(){
     const el=document.querySelector('#mulliganRuling');el?.classList.remove('open');
-    resumeImpatienceAfterMulligan();
+    window.CouncilGalaxy?.fade();councilStopVoice();
+    if(el?.dataset.practice!=='true')resumeImpatienceAfterMulligan();
   }
   function ensureMulliganRulingUi(){
     if(!document.querySelector('#councilMulliganRulingStyle')){
@@ -146,7 +147,7 @@
     let el=document.querySelector('#mulliganRuling');
     if(!el){
       el=document.createElement('div');el.id='mulliganRuling';el.className='mulligan-ruling';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');
-      el.innerHTML=`<div class="mulligan-ruling-card"><div class="council-lens incident-orb" data-mood="irritated" role="img" aria-label="Council irritated"></div><div class="mulligan-ruling-code">COUNCIL DISPENSATION // CM-01</div><div class="mulligan-ruling-title">Collins Mulligan Approved</div><div class="mulligan-ruling-text" id="mulliganRulingText"></div><div class="mulligan-ruling-consequences" id="mulliganRulingConsequences"></div><button type="button">Accept Consequences →</button></div>`;document.body.appendChild(el);
+      el.innerHTML=`<div class="mulligan-ruling-card"><div class="council-lens incident-orb" data-mood="irritated" role="img" aria-label="Council irritated"></div><div class="mulligan-ruling-code">Council tribunal</div><div class="gx-evidence"></div><div class="mulligan-ruling-title">Collins Mulligan Approved</div><div class="mulligan-ruling-text" id="mulliganRulingText"></div><div class="mulligan-ruling-consequences" id="mulliganRulingConsequences"></div><button type="button">Accept Consequences →</button></div>`;document.body.appendChild(el);
       el.querySelector('button').onclick=()=>closeMulliganRuling();
     }
     return el;
@@ -172,11 +173,15 @@
     const speech=`Collins Mulligan approved. ${body} ${spoken.join(' ')}`;
     return{body,bits,speech};
   }
-  function showMulliganRuling(target,penalty){
+  function showMulliganRuling(target,penalty,practice=false){
     const el=ensureMulliganRulingUi(),copy=mulliganRulingCopy(target,penalty),text=el.querySelector('#mulliganRulingText'),list=el.querySelector('#mulliganRulingConsequences');
+    el.dataset.practice=String(practice);
+    el.querySelector('.mulligan-ruling-code').textContent=practice?'Rehearsal  ·  Case CM-01':'Council tribunal  ·  Case CM-01';
+    el.querySelector('.gx-evidence').textContent=target.faction;
+    window.CouncilGalaxy?.tribunal(false);
     if(text)text.textContent=copy.body;if(list)list.innerHTML=copy.bits.map(x=>`<div>${x}</div>`).join('');
     el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),100);
-    const mood=councilPressure()>=4?'unstable':'irritated';
+    const mood=!practice&&councilPressure()>=4?'unstable':'irritated';
     window.CouncilLens.set(el.querySelector('.incident-orb'),mood);
     if(councilVoiceEnabled)setTimeout(()=>{if(el.classList.contains('open'))councilSpeak(copy.speech,'pick',null,null,null,null,'',mood)},160);
   }
@@ -201,7 +206,9 @@
     let el=document.querySelector('#mulliganAssassination');
     if(!el){
       el=document.createElement('div');el.id='mulliganAssassination';el.className='mulligan-assassination';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');el.innerHTML=`<div class="mulligan-assassination-card"><div class="council-lens incident-orb" data-mood="unstable" role="img" aria-label="Council unstable"></div><div class="mulligan-assassination-code">COUNCIL ERROR // CM-02</div><div class="mulligan-assassination-title">Second Mulligan Detected</div><div class="mulligan-assassination-text" id="mulliganAssassinationText"></div><div class="mulligan-assassination-kill" id="mulliganAssassinationKill"></div><button type="button">Continue as Next of Kin →</button></div>`;document.body.appendChild(el);
-      el.querySelector('button').onclick=()=>el.classList.remove('open');
+      el.querySelector('button').onclick=()=>{
+        el.classList.remove('open');window.CouncilGalaxy?.fade();councilStopVoice();resumeImpatienceAfterMulligan();
+      };
     }
     return el;
   }
@@ -214,7 +221,7 @@
   }
   function assassinateSecondMulligan(target){
     if(typeof councilStopVoice==='function')councilStopVoice();
-    if(typeof playCouncilStinger==='function')playCouncilStinger();
+    pauseImpatienceForMulligan();window.CouncilGalaxy?.tribunal(true);
     const el=ensureAssassinationUi(),copy=el.querySelector('#mulliganAssassinationText'),kill=el.querySelector('#mulliganAssassinationKill'),lines=assassinationCopy(target);
     if(copy)copy.textContent=lines.body;
     if(kill)kill.textContent=lines.kill;
@@ -301,5 +308,11 @@
     recent:()=>({headlines:[...councilRecentHeadlines],achievements:[...councilRecentAchievements],shapes:[...councilRecentPerformanceShapes],bodyPatterns:[...councilRecentBodyPatterns],motifs:[...councilRecentComedyMotifs]})
   };
 
+  const rehearse=$('#gx-appeal');
+  if(rehearse)rehearse.onclick=()=>{
+    if(state.phase!=='setup')return;
+    showMulliganRuling({player:document.querySelector('#names input')?.value.trim()||'Chris',faction:'The Arborec'},
+      {dropFaction:mulliganRules.dropFaction,burnedFaction:'The Barony of Letnev',dropOrder:mulliganRules.dropOrder},true);
+  };
   loadMulliganRules();saveMulliganRules();renderMulliganRules();syncDraftUrlRules();
 })();

@@ -35,7 +35,11 @@ function councilLocalVerdict(ctx){
   return `All ${ctx.totalPlayers} delegations are locked. ${speaker.name} used first priority on ${speaker.faction}, which the Council will classify as either leadership or an early confession.${repeatLine} ${chaos.name} currently carries the highest provisional entertainment risk. Final ruling: grudges are authorized, excuses are not.`;
 }
 function prepareCouncilVerdict(){
-  const ctx=councilVerdictContext();window.CouncilPersonality.live?.direct(ctx);const local=councilLocalVerdict(ctx);
+  const ctx=councilVerdictContext();window.CouncilPersonality.live?.direct(ctx);
+  if(window.CouncilGalaxy&&$('#gx-enabled').checked){
+    ctx.tableLore=[...(ctx.tableLore||[]),'Close with a short, specific prediction about a clash, bargain or betrayal between two named delegates based on their locked factions. Mark this clearly as speculation. No invented map positions, past incidents, scores or outcomes.'];
+  }
+  const local=councilLocalVerdict(ctx);
   const promise=councilRemoteReaction(ctx).catch(error=>({text:local,source:'local',reason:error?.name==='AbortError'?'timeout':String(error?.code||error?.message||'uplink_failed')}));
   return {ctx,promise};
 }
@@ -120,7 +124,7 @@ function showCouncilVerdict(result,ctx,done){
   $('.intel-title').textContent='Final Preliminary Verdict';
   $('#intelSubject').textContent=`${ctx.totalPlayers} FACTIONS LOCKED // APPEALS: DENIED`;
   councilVerdictRoster(ctx);councilRenderTransmission(result.text,'verdict');councilSetSource(result);ach.hidden=true;ach.innerHTML='';
-  btn.textContent='Reveal the Council Chamber →';btn.disabled=true;
+  btn.textContent=window.CouncilGalaxy&&$('#gx-enabled').checked?'Open galaxy briefing →':'Reveal the Council Chamber →';btn.disabled=true;
   el.classList.remove('ready','leaving');el.classList.add('open');
   playCouncilStinger();requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('ready')));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

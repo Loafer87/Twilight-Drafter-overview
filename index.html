@@ -28,6 +28,8 @@
 <link rel="stylesheet" href="styles-r.css">
 <link rel="stylesheet" href="procession.css">
 <link rel="preload" as="image" href="golden-banana.webp">
+<link rel="stylesheet" href="galaxy.css">
+<link rel="preload" as="image" href="galaxy-sky.webp">
 </head>
 <body>
 <canvas id="space"></canvas><div class="aurora"></div>
@@ -46,6 +48,10 @@
           <button type="button" id="procession-fruit">♛ Rehearse coronation</button>
           <button type="button" id="procession-moods">◉ Rehearse moods</button>
           <small>Rehearse moods for a sample draft with a surprise interruption. Leave names blank for the crew. No game recorded.</small>
+          <label class="gx-setting"><input type="checkbox" id="gx-enabled" checked> Cinematic faction reveals</label>
+          <button type="button" id="gx-demo">✦ Rehearse factions</button>
+          <button type="button" id="gx-appeal">⚖ Rehearse Mulligan</button>
+          <small>Try any faction, then explore the galaxy and hear the Council’s forecast.</small>
         </section><div class="section-label names-label">Council Members</div><div class="names" id="names"></div><div class="seedbox"><span>Draft Seed</span><code id="seedText"></code><button id="rerollSeed" title="Generate new seed">↻ New</button></div><button class="launch" id="launchBtn">⬡ Convene the Galactic Council ⬡</button></div>
       </div>
       <div id="stageScreen" class="stage" hidden></div>
@@ -84,5 +90,8 @@
 <script src="council-achievement-polish.js"></script>
 <script src="council-stage.js"></script>
 <script src="procession.js"></script>
+<script src="galaxy-profiles.js"></script>
+<script src="galaxy-space.js"></script>
+<script src="galaxy.js"></script>
 </body>
 </html>
