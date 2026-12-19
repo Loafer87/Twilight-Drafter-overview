@@ -4,7 +4,8 @@ function councilUiApplyHeadline(result,fallback){const value=councilUiHeadline(r
 function councilUiApplyDirector(result,ctx){
   const lens=window.CouncilLens;
   if(lens)lens.set(document.querySelector('#councilIntel .intel-orb'),
-    lens.assessment(result,ctx,typeof councilTemper==='function'?councilTemper():'ceremonial'));
+    lens.assessment(result,ctx,typeof councilTemper==='function'?councilTemper():'ceremonial',
+      typeof councilPressure==='function'?councilPressure():0));
   const el=document.querySelector('#councilIntel');if(!el)return;[...el.classList].filter(x=>x.startsWith('director-')).forEach(x=>el.classList.remove(x));const render=String(result?.renderStyle||'assessment').replace(/[^a-z0-9_-]/gi,'').toLowerCase(),mode=String(result?.directorMode||result?.performanceShape||'').trim();el.classList.add(`director-${render}`);if(mode)el.dataset.directorMode=mode;else delete el.dataset.directorMode}
 function councilUiDaypart(){const hour=new Date().getHours();return hour<12?'morning':hour<17?'afternoon':'evening'}
 function councilNormalizeAchievement(achievement){if(!achievement?.title)return achievement||null;let copy=String(achievement.copy||'');copy=copy.replace(/\bStart the (?:morning|afternoon|evening|night)\b/i,`Start the ${councilUiDaypart()}`);return{...achievement,copy}}

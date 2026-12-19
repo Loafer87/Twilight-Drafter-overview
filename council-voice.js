@@ -14,17 +14,36 @@ function councilVoiceReveal(el){if(!el)return;el.style.transition='opacity .13s 
 function councilAchievementHold(el){if(!el)return;$('#councilIntel')?.classList.remove('achievement-active');el.hidden=true;el.classList.remove('council-ach-pop');el.style.opacity=''}
 function councilAchievementReveal(el){if(!el)return;el.hidden=false;el.style.opacity='';$('#councilIntel')?.classList.add('achievement-active');el.classList.remove('council-ach-pop');void el.offsetWidth;requestAnimationFrame(()=>el.classList.add('council-ach-pop'))}
 function councilVoiceDirectorMode(result){return String(result?.directorMode||result?.performanceShape||'').trim()}
-async function councilFetchSpeechBytes(text,mode,signal=null,directorMode=''){const opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:String(text).trim(),mode,directorMode:String(directorMode||'').trim()})};if(signal)opts.signal=signal;const r=await fetch(COUNCIL_VOICE_API,opts);if(!r.ok)throw new Error(`voice_${r.status}`);const bytes=await r.arrayBuffer();
+// Use the emotional performances supported by the existing voice service.
+// The rate trim is intentionally small. The actor supplies the change of tone.
+const councilPerformances={
+  composed:{director:'normal-assessment',rate:.98},
+  intrigued:{director:'flavor-ambush',rate:1},
+  suspicious:{director:'suspicious-approval',rate:.956},
+  irritated:{director:'manic-fixation',rate:1},
+  unstable:{director:'council-meltdown',rate:1.015},
+  gold:{director:'solemn',mode:'verdict',rate:.943}
+};
+async function councilFetchSpeechBytes(text,mode,signal=null,directorMode='',mood=''){
+  const performance=councilPerformances[mood];
+  if(performance&&mode!=='achievement'){
+    mode=performance.mode||mode;
+    directorMode=performance.director;
+  }
+  const opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:String(text).trim(),mode,directorMode:String(directorMode||'').trim()})};if(signal)opts.signal=signal;const r=await fetch(COUNCIL_VOICE_API,opts);if(!r.ok)throw new Error(`voice_${r.status}`);const bytes=await r.arrayBuffer();
   bytes.provider=r.headers.get('X-Council-Voice-Provider')||'ai';
   return bytes}
-async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnavailable=null,preparedBytesPromise=null,directorMode=''){
+async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnavailable=null,preparedBytesPromise=null,directorMode='',mood=null){
+  if(mood===null&&mode!=='achievement')mood=window.CouncilLens?.active()?.dataset?.mood;
   if(!councilVoiceEnabled||!String(text||'').trim()){if(typeof onUnavailable==='function')onUnavailable();return}
   councilStopVoice(false);const requestId=++councilVoiceRequest,el=$('#councilIntel');el?.classList.add('voice-loading');let controller=null;
   try{
-    let bytes=null;if(preparedBytesPromise)bytes=await preparedBytesPromise;if(!bytes){controller=new AbortController();councilVoiceController=controller;bytes=await councilFetchSpeechBytes(text,mode,controller.signal,directorMode)}
+    let bytes=null;if(preparedBytesPromise)bytes=await preparedBytesPromise;if(!bytes){controller=new AbortController();councilVoiceController=controller;bytes=await councilFetchSpeechBytes(text,mode,controller.signal,directorMode,mood)}
     if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
-    const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),comp=audioCtx.createDynamicsCompressor();gain.gain.value=Math.min(1.5,councilVoiceVolume*(mode==='achievement'?1.04:1));comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.16;source.buffer=buffer;source.connect(gain);gain.connect(comp);comp.connect(audioCtx.destination);councilVoiceSource=source;councilVoiceGain=gain;councilVoiceController=null;
-    el?.classList.remove('voice-loading');el?.classList.add('voice-speaking');duckMusic(Math.max(3.5,buffer.duration+.8));source.onended=()=>{const stillCurrent=requestId===councilVoiceRequest;if(councilVoiceSource===source)councilVoiceSource=null;if(councilVoiceGain===gain)councilVoiceGain=null;el?.classList.remove('voice-speaking');if(!stillCurrent)return;window.CouncilLens?.stop();if(typeof onEnded==='function'&&councilVoiceEnabled){setTimeout(()=>{if(requestId===councilVoiceRequest&&councilVoiceEnabled)onEnded()},110)}else councilRestoreMusic()};
+    const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),comp=audioCtx.createDynamicsCompressor();gain.gain.value=Math.min(1.5,councilVoiceVolume*(mode==='achievement'?1.04:1));comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.16;source.buffer=buffer;
+    source.playbackRate.value=councilPerformances[mood]?.rate||1;
+    source.connect(gain);gain.connect(comp);comp.connect(audioCtx.destination);councilVoiceSource=source;councilVoiceGain=gain;councilVoiceController=null;
+    el?.classList.remove('voice-loading');el?.classList.add('voice-speaking');duckMusic(Math.max(3.5,buffer.duration/source.playbackRate.value+.8));source.onended=()=>{const stillCurrent=requestId===councilVoiceRequest;if(councilVoiceSource===source)councilVoiceSource=null;if(councilVoiceGain===gain)councilVoiceGain=null;el?.classList.remove('voice-speaking');if(!stillCurrent)return;window.CouncilLens?.stop();if(typeof onEnded==='function'&&councilVoiceEnabled){setTimeout(()=>{if(requestId===councilVoiceRequest&&councilVoiceEnabled)onEnded()},110)}else councilRestoreMusic()};
     source.start();window.CouncilLens?.narration(source);if(typeof onStarted==='function')onStarted(bytes.provider);
   }catch(e){if(e?.name==='AbortError')return;el?.classList.remove('voice-loading','voice-speaking');if(councilVoiceController===controller)councilVoiceController=null;if(typeof onUnavailable==='function')onUnavailable();console.warn('Council voice unavailable',e);councilRestoreMusic();toast('AI voice uplink unavailable • text mode continues')}
 }

@@ -9,21 +9,30 @@ window.CouncilLens=(()=>{
     el.setAttribute('role','img');
     el.setAttribute('aria-label',el.title);
   }
-  function assessment(result={},ctx={},temper='ceremonial'){
+  // Stay civil for the first third, then lose patience. Only actual incidents
+  // or an explicit meltdown can push the Council into the red.
+  function patience(pick,total,pressure){
+    if(pressure>=4)return 3;
+    const progress=total>1?(pick-1)/(total-1):0;
+    if(pressure>=2||progress>=2/3)return 2;
+    return pressure>=1||progress>=1/3?1:0;
+  }
+  function assessment(result={},ctx={},temper='ceremonial',pressure=0){
+    const floor=patience(ctx.mode==='verdict'?ctx.totalPlayers:ctx.pickNumber,ctx.totalPlayers,pressure);
     const mode=result.directorMode||result.performanceShape;
     const {currentTurn,totals}=ctx.draftSignals||{};
     const stalls=totals?.impatienceLevel||0;
     const switches=currentTurn?.selectionSwitches||0;
-    if(temper==='instability'||mode==='council-meltdown'||stalls>=3)return 'unstable';
-    if(ctx.collinsMulligan||totals?.undoCount||stalls>=2||switches>=4||mode==='manic-fixation')return 'irritated';
-    if(stalls||switches>=2||mode==='suspicious-approval'||mode==='rejection-autopsy')return 'suspicious';
+    if(floor===3||temper==='instability'||mode==='council-meltdown'||stalls>=3)return 'unstable';
+    if(floor===2||ctx.collinsMulligan||totals?.undoCount||stalls>=2||switches>=4||mode==='manic-fixation')return 'irritated';
+    if(floor===1||stalls||switches>=2||mode==='suspicious-approval'||mode==='rejection-autopsy')return 'suspicious';
     if(result.achievement||['achievement-hijack','flavor-ambush','personal-callback'].includes(mode)||
       (currentTurn&&currentTurn.elapsedSeconds<=5))return 'intrigued';
     return temper==='unrestricted'?'suspicious':'composed';
   }
   function ceremony(scene){
     if(scene.mood)return scene.mood;
-    if(scene.rise||scene.gold)return 'gold';
+    if(scene.gold)return 'gold';
     if(scene.prelude||scene.tag==='Archive reopened'||scene.tag==='Wins at shared tables')return 'suspicious';
     if(scene.seat){
       if(scene.seat.champion)return 'gold';
@@ -33,7 +42,10 @@ window.CouncilLens=(()=>{
     }
     return scene.icon==='star'?'intrigued':'composed';
   }
-  function stall(level){return level>=3?'unstable':level===2?'irritated':'suspicious'}
+  function stall(level,pick,total,pressure=0){
+    const severity=Math.max(level,patience(pick,total,pressure));
+    return severity>=3?'unstable':severity===2?'irritated':'suspicious';
+  }
   let detach=null;
   function stop(){if(detach)detach();detach=null}
   function listen(el,source,device=false){
@@ -65,9 +77,9 @@ window.CouncilLens=(()=>{
     };
     frame=requestAnimationFrame(draw);
   }
-  function narration(source){
-    const lens=document.querySelector('#procession[open] .pc-sentinel, #mulliganRuling.open .council-lens, #mulliganAssassination.open .council-lens, #councilImpatience.open .council-lens, #councilIntel.open .intel-orb');
-    listen(lens,source);
+  function active(){
+    return document.querySelector('#procession[open] .pc-sentinel, #mulliganRuling.open .council-lens, #mulliganAssassination.open .council-lens, #councilImpatience.open .council-lens, #councilIntel.open .intel-orb');
   }
-  return {set,assessment,ceremony,stall,listen,stop,narration};
+  function narration(source){listen(active(),source)}
+  return {set,assessment,ceremony,stall,listen,stop,narration,active};
 })();

@@ -153,12 +153,15 @@ body:has(#procession[open]) {overflow:hidden}
 #procession.pc-royal {--shine:255,165,14;--rim:255,198,72;--metal:#ffe5a4;background:#170900}
 .pc-royal .pc-frame article .pc-regalia {
   display:block;width:min(67vh,89vw);margin:0 auto 1.25vh;
-  filter:drop-shadow(0 0 16px #ffd24066);animation:pc-throne .87s cubic-bezier(.22,.8,.3,1.12) both;
+  filter:drop-shadow(0 0 16px #ffd24066);animation:pc-throne 1.48s cubic-bezier(.17,.72,.28,1) both;
 }
 .pc-royal .pc-frame h2 {background:linear-gradient(#fff8ca 10%,#ffe190 48%,#ffbe30 72%,#fff5a1);color:transparent;background-clip:text;text-shadow:none;filter:drop-shadow(0 4px 10px #501b03)}
 .pc-royal .pc-frame article p {margin-inline:auto;max-width:38em;text-shadow:0 2px 8px #000}
-.pc-rise .pc-frame article .pc-regalia {width:min(84vh,89vw)}
-.pc-rise .pc-frame h2 {font-size:clamp(46px,min(10vw,12vh),158px);letter-spacing:.09em}
+.pc-royal .pc-frame article .pc-tag {animation-delay:1.42s}
+.pc-royal .pc-frame article h2 {animation-delay:2.08s}
+.pc-royal .pc-frame article .pc-role {animation-delay:2.52s}
+.pc-royal .pc-frame article p {animation-delay:2.88s}
+.pc-royal.pc-out .pc-frame article>* {animation-delay:0s}
 .pc-out.pc-royal .pc-frame article .pc-regalia {animation:pc-fade .32s both}
 .pc-paused .pc-dial,.pc-paused .pc-sun:before {animation-play-state:paused}
 @keyframes pc-arrive {from{opacity:0;transform:translateY(10px);filter:blur(4px)}}
@@ -166,7 +169,12 @@ body:has(#procession[open]) {overflow:hidden}
 @keyframes pc-dust {to{opacity:0;transform:translateY(-9px) scale(1.04);filter:blur(6px)}}
 @keyframes pc-fold {0%{opacity:1}75%{opacity:1;transform:scale(.055);filter:brightness(6) drop-shadow(0 0 50px #fff)}100%{opacity:0;transform:scale(0)}}
 @keyframes pc-fade {to{opacity:0;transform:translateY(-8px)}}
-@keyframes pc-throne {from{opacity:0;transform:translateY(9vh) scale(.3)}}
+@keyframes pc-throne {
+  0% {opacity:0;transform:translateY(4vh) scale(.79);filter:brightness(.05) blur(4px)}
+  40% {opacity:.76;transform:translateY(1.3vh) scale(.94);filter:brightness(.2) drop-shadow(0 0 22px #ffe09f)}
+  53% {opacity:1;transform:translateY(.4vh) scale(.985);filter:brightness(1.65) drop-shadow(0 0 36px #ffd240ab)}
+  100% {opacity:1;transform:none;filter:brightness(1) drop-shadow(0 0 16px #ffd24066)}
+}
 @keyframes pc-horizon {from{transform:scaleX(.03);opacity:.2}}
 @media(max-width:670px){
   #procession header {min-height:78px;font-size:11px;letter-spacing:.11em}
@@ -236,7 +244,7 @@ body:has(#procession[open]) {overflow:hidden}
   content:"";position:absolute;inset:0;pointer-events:none;
   mask:url('golden-banana.webp') center/contain no-repeat;
   background:linear-gradient(110deg,transparent 39%,#fffff241 44%,#fffde2b3 48%,transparent 53%) 115% 0/290% 100% no-repeat;
-  mix-blend-mode:screen;animation:pc-gleam 2.4s .48s cubic-bezier(.2,.45,.55,.95) both;
+  mix-blend-mode:screen;animation:pc-gleam 2.4s .83s cubic-bezier(.2,.45,.55,.95) both;
 }
 @keyframes pc-gleam {to{background-position:-15% 0}}
 #procession-panel button {margin:0 5px 6px 0;padding:8px 12px}

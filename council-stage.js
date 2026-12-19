@@ -34,7 +34,7 @@ window.CouncilStage=(()=>{
       ctx.clearRect(0,0,width,height);
       const warp=Math.sin(Math.PI*Math.min(1,(now-jump)/1140))**3;
       const dz=(.000017+.00145*warp)*dt;
-      const gold=scene.gold||scene.rise;
+      const gold=scene.gold;
       ctx.fillStyle=ctx.strokeStyle=gold?'#ffdf80':'#dcd5ff';
       for(const s of stars){
         s.z-=dz;if(s.z<.045)s.z+=1;
@@ -81,13 +81,41 @@ window.CouncilStage=(()=>{
       if(reduced)return;
       for(let i=0;i<245;i++){
         const side=i%2?1:-1;
-        burst.push({x:width*(.5+side*.4),y:height*.86,start:performance.now()+rand()*480,life:2650+rand()*2500,
+        burst.push({x:width*(.5+side*.4),y:height*.86,start:performance.now()+720+rand()*480,life:2650+rand()*2500,
           color:['#ffb536','#fff3ab','#e59616','#fffce5'][i%4],dx:-side*width*(rand()*.9-.12),
           dy:-height*(2.4+rand()*2.5),gravity:height*5.1,foil:true});
       }
     }
-    // The fanfare is synthesised locally. Formant peaks shape a small choir
-    // of detuned voices. Everything funnels through a cancellable effects bus.
+    // Prepare during the spoken prelude. A late decode must never start a
+    // second reveal or play the impact over the name.
+    let score=null,scoreToken=0;
+    function prepareScore(){
+      if(score)return;
+      try{
+        ensureAudio();
+        score=fetch('coronation.mp3').then(r=>{
+          if(!r.ok)throw Error('Score unavailable');
+          return r.arrayBuffer();
+        }).then(bytes=>audioCtx.decodeAudioData(bytes)).catch(()=>null);
+      }catch{}
+    }
+    async function coronation(){
+      if(paused||!effects)return;
+      prepareScore();
+      const token=++scoreToken,started=performance.now();
+      const buffer=await score;
+      if(token!==scoreToken||paused||!effects)return;
+      const offset=(performance.now()-started)/1000;
+      if(!buffer||offset>.7){toggle.title='Coronation score unavailable';return}
+      const player=audioCtx.createBufferSource();
+      player.buffer=buffer;
+      bus=audioCtx.createGain();
+      bus.gain.value=.38+Math.min(.52,soundtrackVolume*.74);
+      player.connect(bus);bus.connect(audioCtx.destination);
+      player.start(0,offset);
+      toggle.title='Coronation score playing';
+      player.onended=()=>{player.disconnect();if(token===scoreToken)toggle.title='Ceremony sound effects'};
+    }
     let effects=Boolean(councilVoiceEnabled||musicOn);
     const toggle=root.querySelector('[data-score]');
     function setLabel(){
@@ -95,6 +123,7 @@ window.CouncilStage=(()=>{
       toggle.setAttribute('aria-pressed',String(effects));
     }
     function fade(){
+      scoreToken++;toggle.title='Ceremony sound effects';
       if(!bus)return;
       const last=bus,t=audioCtx.currentTime;bus=null;
       last.gain.setTargetAtTime(.00001,t,.022);
@@ -134,26 +163,12 @@ window.CouncilStage=(()=>{
           g.gain.linearRampToValueAtTime(0,t+.95);noise.buffer=b;noise.connect(filter);filter.connect(g);g.connect(bus);noise.start(t);
           return;
         }
-        hit();
-        const crown=kind==='crown';
-        const chord=crown?[98,146.832,196,246.942,293.665,392]:[130.813,196,261.626,329.628,392,523.25];
-        chord.forEach((f,i)=>{
-          const partials=new Float32Array(32);
-          for(let h=1;h<32;h++){
-            const peak=(c,w)=>Math.exp(-(((h*f-c)/w)**2));
-            partials[h]=(.48+3.7*peak(750,110)+2.8*peak(1160,130)+peak(2760,220))/h;
-          }
-          const vowel=a.createPeriodicWave(new Float32Array(32),partials);
-          for(const offset of [-.004,.003])note(f*(1+offset),i*.048,5.7,.035,vowel,.39,f*(1-offset*.5));
-          note(f*2,.25+i*.115,2.5,.021,'triangle',.065);
-        });
-        if(crown)[783.99,987.77,1174.66,1567.98].forEach((f,i)=>note(f,.12*i,2.7,.028,'sine',.01));
       }catch{/* Continue in text mode on devices without Web Audio. */}
     }
-    setLabel();toggle.onclick=()=>{effects=!effects;setLabel();if(!effects)fade();else sound('hit')};
+    setLabel();toggle.onclick=()=>{effects=!effects;setLabel();if(!effects)fade();else if(scene.prelude)prepareScore();else if(!scene.gold)sound('hit')};
     function leave(target){
       listen(null);fade();dissolve();
-      if(!scene.prelude&&!scene.rise&&!target.prelude){
+      if(!scene.prelude&&!scene.gold&&!target.prelude){
         jump=performance.now();sound('sweep');
       }
       root.classList.add('pc-out');
@@ -164,9 +179,9 @@ window.CouncilStage=(()=>{
       root.classList.remove('pc-out');
       root.classList.toggle('pc-awake',scene.icon==='eye');
       root.classList.toggle('pc-blackout',!!scene.prelude);
-      root.classList.toggle('pc-rise',!!scene.rise);
-      root.classList.toggle('pc-royal',!!(scene.gold||scene.rise));
-      if(next.rise||next.gold){sound(next.rise?'choir':'crown',next.rise?.05:.48);confetti()}
+      root.classList.toggle('pc-royal',!!scene.gold);
+      if(next.prelude&&effects)prepareScore();
+      if(next.gold){coronation();confetti()}
       else if(next.seat)sound('hit',reduced?0:.55);
     }
     resize();window.addEventListener('resize',resize);

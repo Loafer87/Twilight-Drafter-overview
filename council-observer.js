@@ -57,8 +57,11 @@ if(typeof councilImpatienceInterrupt==='function'){
 }
 
 // Count actual incidents, not how long a delegate spent watching the show.
-function councilTemper(){
+function councilPressure(){
   const players=Object.values(councilObserverState().players);
-  const pressure=players.reduce((sum,p)=>sum+2*p.undoCount+p.impatienceLevel+Math.floor(p.selectionSwitches/3),0);
+  return players.reduce((sum,p)=>sum+2*p.undoCount+p.impatienceLevel+Math.floor(p.selectionSwitches/3),0);
+}
+function councilTemper(){
+  const pressure=councilPressure();
   return pressure>=4?'instability':pressure>=1||state.current>=2?'unrestricted':'ceremonial';
 }

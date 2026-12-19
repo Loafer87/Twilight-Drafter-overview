@@ -77,8 +77,7 @@
     const champion=seats.find(s=>s.champion);
     const streak=champion?.h.winStreak||0;
     scenes.push(
-      {prelude:true,tag:'A point of order',title:'',line:'Before we proceed, there is the matter of the fruit.'},
-      {rise:true,tag:'By unanimous decree of the produce aisle',title:'All Rise',line:'All rise.'},
+      {prelude:true,tag:'A point of order',title:'',line:'Before we proceed, there is the matter of the fruit. All rise.'},
       {gold:true,tag:'Order of the Golden Banana',title:holder||'Vacant Throne',
         sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
         line:champion?holder+'. '+sample([
@@ -158,12 +157,12 @@
     if(scene.stats?.length)data='<dl>'+scene.stats.map(([value,label])=>'<div><dt>'+label+'</dt><dd>'+esc(String(value))+'</dd></div>').join('')+'</dl>';
     if(scene.final&&!scene.gold&&!scene.mood)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
     return `<article>
-      ${scene.gold||scene.rise?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):''}
+      ${scene.gold?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):''}
       <div class="pc-tag">${esc(scene.tag)}</div>
       <h2 class="${scene.title.length>20?'pc-long':''}">${esc(scene.title)}</h2>
       ${scene.sub?'<div class="pc-role">'+esc(scene.sub)+'</div>':''}
       ${data}
-      ${scene.rise?'':'<p>'+esc(scene.line)+'</p>'}
+      ${'<p>'+esc(scene.line)+'</p>'}
       ${scene.foot?'<div class="pc-foot">'+esc(scene.foot)+'</div>':''}
     </article>`;
   }
@@ -208,7 +207,7 @@
     const names=practice?inputs.map((name,i)=>demo?examples[i]:name||'Player '+(i+1)):
       state.assignments.map(a=>playerName(a.playerIdx));
     const file=roster(names), all=program(file,practice);
-    const scenes=moods?moodScenes():fruitOnly?all.filter(s=>s.prelude||s.rise||s.gold):all;
+    const scenes=moods?moodScenes():fruitOnly?all.filter(s=>s.prelude||s.gold):all;
     if(fruitOnly)scenes.at(-1).final=true;
     const dialog=document.createElement('dialog');
     dialog.id='procession';
@@ -249,7 +248,7 @@
       const name=scene.seat?.name;
       return ((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
     }
-    const delivery=scene=>scene.mood?({composed:'opening-sting',intrigued:'flavor-ambush',suspicious:'suspicious-approval',irritated:'deadpan',unstable:'council-meltdown',gold:'achievement-hijack'})[scene.mood]:scene.prelude?'deadpan':scene.gold||scene.rise?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
+    const moodOf=scene=>window.CouncilLens.ceremony(scene);
     // Only prepare the next audible cue. Wait for its writing pass and never
     // let a late result overwrite a caption that is already on screen.
     let welcomeReady,linesReady;
@@ -259,8 +258,9 @@
       if(i===1&&!fruitOnly)await welcomeReady;
       if(upcoming.seat)await linesReady;
       if(closed||silent||device||paused||index!==i-1||upcoming.audio)return;
-      const text=spokenText({...upcoming,line:upcoming.seat?.line||upcoming.line});
-      upcoming.audio={text,bytes:councilFetchSpeechBytes(text,'opening',abort.signal,delivery(upcoming)).catch(()=>null)};
+      const cue={...upcoming,line:upcoming.seat?.line||upcoming.line};
+      const text=spokenText(cue),mood=moodOf(cue);
+      upcoming.audio={text,mood,bytes:councilFetchSpeechBytes(text,'opening',abort.signal,'',mood).catch(()=>null)};
     }
     function narrate(){
       const token=++serial, scene=scenes[index];
@@ -269,16 +269,20 @@
         clearTimeout(timer);
         timer=setTimeout(()=>{if(serial===token&&!paused)go(index+1)},delay);
       };
-      const text=spokenText(scene);
-      const duration=scene.rise?2000:scene.prelude?4300:Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
-      const tail=scene.prelude?1890:scene.rise?1050:scene.gold?1350:430;
+      const text=spokenText(scene),mood=moodOf(scene);
+      const duration=scene.prelude?4600:Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
+      const tail=scene.prelude?1890:scene.gold?1350:430;
       function ended(){
         if(token!==serial)return;
-        stage?.listen(null);councilRestoreMusic();wait(tail);
+        stage?.listen(null);if(scene.gold)quiet(false);councilRestoreMusic();wait(tail);
       }
-      if(silent){wait(duration+(scene.prelude?2000:0));return}
+      function readSilently(){
+        if(scene.gold&&scene.final)timer=setTimeout(()=>{if(token===serial)quiet(false)},duration);
+        if(!scene.final)wait(duration+(scene.prelude?2000:0));
+      }
+      if(silent){readSilently();return}
       wait(duration+4000);
-      const textOnly=()=>{if(token===serial){silent=true;markVoice();wait(duration)}};
+      const textOnly=()=>{if(token===serial){silent=true;markVoice();readSilently()}};
       function failed(){
         if(token!==serial)return;
         const synth=window.speechSynthesis;
@@ -290,7 +294,8 @@
           device=true;markVoice();
           utterance=new SpeechSynthesisUtterance(text);
           utterance.voice=local;utterance.lang=local.lang;
-          utterance.rate=.97;utterance.volume=Math.min(1,councilVoiceVolume);
+          utterance.rate=({composed:.96,intrigued:1.04,suspicious:.91,irritated:1.09,unstable:1.16,gold:.86})[mood];
+          utterance.pitch=({intrigued:1.07,suspicious:.93,unstable:1.05,gold:.9})[mood]||1;utterance.volume=Math.min(1,councilVoiceVolume);
           utterance.onstart=()=>{
             if(token!==serial)return;
             stage?.listen(null,true);duckMusic(duration/1000+2);
@@ -312,9 +317,9 @@
           if(token!==serial)return;
           voice.textContent=provider==='cartesia'?'Cartesia':provider==='openai-fallback'?'OpenAI voice':'AI voice';
           prepareNext(index+1);
-          wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600));
+          wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)/(councilVoiceSource?.playbackRate?.value||1)+1600));
         },failed,
-        scene.audio?.text===text?scene.audio.bytes:null,delivery(scene));
+        scene.audio?.text===text&&scene.audio.mood===mood?scene.audio.bytes:null,'',mood);
     }
     function go(i){
       if(closed)return;
@@ -325,7 +330,7 @@
       if(motion&&index>=0&&!paused){
         stage.leave(scenes[i]);pending=i;
         // The prelude already includes a two-second blackout. Do not add a second pause.
-        const delay=scenes[index].prelude?0:scenes[index].rise?340:610;
+        const delay=scenes[index].prelude?0:610;
         transition=setTimeout(()=>show(i),delay);
       }else show(i);
     }
@@ -337,7 +342,7 @@
       if(scene.seat){scene.line=scene.seat.line;scene.generated=scene.seat.generated}
       scenes[i]={...scene};
       markVoice();
-      quiet(Boolean(scene.prelude||scene.rise));
+      quiet(Boolean(scene.prelude||scene.gold));
       stage?.enter(scene);
       dialog.classList.toggle('pc-gold',!!scene.gold);
       dialog.classList.toggle('pc-person',!!scene.seat);
@@ -349,7 +354,7 @@
       next.focus({preventScroll:true});
       if(!paused){
         if(!stage||!i)narrate();
-        else leadIn=setTimeout(narrate,scene.rise?1350:scene.gold?1150:motion?940:0);
+        else leadIn=setTimeout(narrate,scene.gold?2530:motion?940:0);
       }
     }
     next.onclick=()=>go(index+1);

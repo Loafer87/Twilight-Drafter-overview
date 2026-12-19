@@ -176,7 +176,9 @@
     const el=ensureMulliganRulingUi(),copy=mulliganRulingCopy(target,penalty),text=el.querySelector('#mulliganRulingText'),list=el.querySelector('#mulliganRulingConsequences');
     if(text)text.textContent=copy.body;if(list)list.innerHTML=copy.bits.map(x=>`<div>${x}</div>`).join('');
     el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),100);
-    if(typeof councilSpeak==='function'&&typeof councilVoiceEnabled!=='undefined'&&councilVoiceEnabled){setTimeout(()=>councilSpeak(copy.speech,'pick',null,null,null,null,'dry-judgment'),160)}
+    const mood=councilPressure()>=4?'unstable':'irritated';
+    window.CouncilLens.set(el.querySelector('.incident-orb'),mood);
+    if(councilVoiceEnabled)setTimeout(()=>{if(el.classList.contains('open'))councilSpeak(copy.speech,'pick',null,null,null,null,'',mood)},160);
   }
   function ensureAssassinationUi(){
     if(!document.querySelector('#councilMulliganAssassinationStyle')){
@@ -218,7 +220,7 @@
     if(kill)kill.textContent=lines.kill;
     el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),120);
     if(typeof councilSpeak==='function'&&typeof councilVoiceEnabled!=='undefined'&&councilVoiceEnabled){
-      setTimeout(()=>councilSpeak(lines.speech,'pick',null,null,null,null,'council-meltdown'),180);
+      setTimeout(()=>{if(el.classList.contains('open'))councilSpeak(lines.speech,'pick',null,null,null,null,'','unstable')},180);
     }
   }
   function requestMulligan(action){
@@ -226,8 +228,10 @@
     const key=String(target.playerIdx);
     if(mulliganUsedByPlayer.has(key)){assassinateSecondMulligan(target);return false}
     pauseImpatienceForMulligan();
+    const previous=state.picks.at(-1);
     const changed=Boolean(action());
     if(!changed){resumeImpatienceAfterMulligan();return false}
+    councilObserverUndo(previous,'collins-mulligan');
     mulliganUsedByPlayer.add(key);
     const penalties=applyMulliganPenalties(target),penalty=mulliganPenaltyByPlayer.get(key);
     state.selected=null;renderPick();showMulliganRuling(target,penalty);

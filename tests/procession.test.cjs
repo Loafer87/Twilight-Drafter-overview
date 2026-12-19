@@ -29,7 +29,7 @@ function rig(names){
   context.window=context;
   const run=s=>vm.runInContext(s,context);
   for(const name of ['data','core','council-ai','council-memory','council-host','council-ui-dynamic','council-lore',
-      'draft','council-archive','council-context','council-impatience','council-observer','procession'])
+      'draft','council-archive','council-context','council-lens','council-impatience','council-observer','procession'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'),context,{filename:name+'.js'});
   run("state.seed='council-test'");
   return {run,node,click:id=>node(id).onclick(),frame:()=>node('.pc-frame').innerHTML};
@@ -38,7 +38,7 @@ test('rehearsal never creates a profile, session or timer and escapes untrusted 
   const {run,click,frame}=rig(['Josh','<b>visitor</b>']);
   const before=run('JSON.stringify(councilLoadStore())');
   click('#procession-rehearse');
-  for(let i=0;i<4;i++)click('[data-next]');assert.match(frame(),/Vacant Throne/);
+  for(let i=0;i<3;i++)click('[data-next]');assert.match(frame(),/Vacant Throne/);
   click('[data-next]');assert.match(frame(),/Joshua/);assert.match(frame(),/Win rate/);
   click('[data-next]');assert.match(frame(),/&lt;b&gt;visitor/);
   click('[data-next]');click('[data-next]');
@@ -70,7 +70,7 @@ for(const count of [2,4,6,8])test(count+' seats, order screen gates first hand a
 for(const seated of [false,true])test('registered title holder '+(seated?'seated':'absent'),()=>{
   const {run,click,frame}=rig(['Ash',seated?'Chris':'Guest']);
   run("const m=councilLoadStore();m.meta.bananaHolderId=councilFindProfile(m,'Chris').id;councilSaveStore(m)");
-  click('#procession-rehearse');for(let i=0;i<4;i++)click('[data-next]');
+  click('#procession-rehearse');for(let i=0;i<3;i++)click('[data-next]');
   assert.match(frame(),/Chris/);assert.match(frame(),seated?/Title on the line/:/Title protected/);
   click('[data-next]');assert.match(frame(),/Ashley/);
   assert.doesNotMatch(run("councilLoreFor('Chris').join(' ')"),/currently enduring/);
@@ -80,7 +80,7 @@ test('only completed shared games inform a rivalry',()=>{
   run(`const a=councilResolveProfile('One'),b=councilResolveProfile('Two'),s=councilLoadStore();
     for(const status of ['complete','complete','drafted'])s.sessions.push({status,players:[{profileId:a.id},{profileId:b.id}],winnerId:a.id});
     councilSaveStore(s)`);
-  click('#procession-rehearse');for(let i=0;i<5;i++)click('[data-next]');
+  click('#procession-rehearse');for(let i=0;i<4;i++)click('[data-next]');
   assert.match(frame(),/2 recorded games together, One won 2 and Two won 0/);
 });
 test('classic mode still reveals the order before drafting',()=>{
@@ -127,7 +127,7 @@ test('batch writing rejects oversized requests and keeps bad lines off screen',a
 test('blank rehearsal uses sample delegates without filling actual seats',()=>{
   const {run,click,frame}=rig(['','']);
   click('#procession-rehearse');
-  for(let i=0;i<5;i++)click('[data-next]');
+  for(let i=0;i<4;i++)click('[data-next]');
   assert.match(frame(),/Chris/);
   click('[data-exit]');
   run('begin()');
@@ -206,7 +206,7 @@ test('the coronation shortcut keeps the ceremony separate from gameplay, includi
   assert.match(frame(),/matter of the fruit/);
   assert.equal(run('blackout'),true);
   assert.equal(run('silentFor')+110,2000);
-  click('[data-next]');assert.match(frame(),/All Rise/);
+  assert.match(frame(),/All rise/);assert.doesNotMatch(frame(),/Vacant Throne/);
   click('[data-next]');assert.match(frame(),/Vacant Throne/);
   assert.equal(run('blackout'),false);
   assert.equal(node('[data-next]').textContent,'Back to setup');
@@ -239,8 +239,8 @@ test('live moods follow director, quick choices, hesitation, reversals and susta
   assert.equal(lens.assessment({},{draftSignals:{currentTurn:{selectionSwitches:2}}}),'suspicious');
   assert.equal(lens.assessment({},{collinsMulligan:{}}),'irritated');
   assert.equal(lens.assessment({},{},'instability'),'unstable');
-  assert.equal(lens.ceremony({rise:true}),'gold');
-  assert.deepEqual([1,2,3,4].map(lens.stall),['suspicious','irritated','unstable','unstable']);
+  assert.equal(lens.ceremony({gold:true}),'gold');
+  assert.deepEqual([1,2,3,4].map(level=>lens.stall(level)),['suspicious','irritated','unstable','unstable']);
 });
 test('mood rehearsal plays all six states and leaves draft history unchanged',()=>{
   const {run,click,frame}=rig(['A','B']);
@@ -251,3 +251,84 @@ test('mood rehearsal plays all six states and leaves draft history unchanged',()
   }
   assert.equal(run('JSON.stringify(councilLoadStore())'),before);assert.equal(run('councilImpatience'),null);
 });
+
+test('normal picks grow impatient, sustained incidents can force an early meltdown and a new table resets it',()=>{
+  const {lens}=lensRig();
+  const six=pickNumber=>lens.assessment({},{pickNumber,totalPlayers:6});
+  assert.deepEqual([1,2,3,4,5,6].map(six),['composed','composed','suspicious','suspicious','irritated','irritated']);
+  assert.equal(lens.assessment({},{mode:'verdict',totalPlayers:6}),'irritated');
+  const {run}=rig(['A','B']);
+  run("councilObserverUndo({playerIdx:0},'collins-mulligan')");
+  assert.equal(run('councilPressure()'),2);
+  assert.equal(lens.assessment({},{},'unrestricted',run('councilPressure()')),'irritated');
+  assert.equal(lens.stall(1,1,6,2),'irritated');
+  run('councilObserverUndo({playerIdx:1})');
+  assert.equal(lens.stall(1,1,6,run('councilPressure()')),'unstable');
+  run('councilObserverReset()');
+  assert.equal(run('councilPressure()'),0);
+});
+
+test('each mood directs the speech provider, including prefetched lines and the live pick overlay',async()=>{
+  const calls=[],sent=[];
+  const backend=vm.createContext({module:{exports:{}},require:()=>({enabled:false}),Buffer,
+    process:{env:{CARTESIA_VOICE_ID:'test',CARTESIA_API_KEY:'test'}},
+    fetch:async(url,opts)=>{sent.push(JSON.parse(opts.body));return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)}}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../api/council-voice.js'),'utf8'),backend);
+  const noop=()=>{},lens={dataset:{mood:'irritated'}};
+  const front=vm.createContext({location:{hostname:'test'},localStorage:{getItem:()=>null},$:()=>null,
+    showCouncilIntelligence:noop,showCouncilOpening:noop,showCouncilVerdict:noop,AbortController,
+    window:{CouncilLens:{active:()=>lens,stop:noop,narration:noop}},
+    ensureAudio:noop,duckMusic:noop,audioCtx:{destination:{},decodeAudioData:async()=>({duration:3}),
+      createBufferSource:()=>({connect:noop,start:noop,playbackRate:{}}),
+      createGain:()=>({gain:{},connect:noop}),createDynamicsCompressor:()=>({threshold:{},knee:{},ratio:{},attack:{},release:{},connect:noop})},
+    fetch:async(url,opts)=>{
+      const body=JSON.parse(opts.body);
+      calls.push(body);
+      await backend.module.exports({method:'POST',body},{setHeader:noop,status(){return this},send:noop});
+      return {ok:true,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(4)};
+    }});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../council-voice.js'),'utf8'),front);
+  for(const mood of ['composed','intrigued','suspicious','irritated','unstable','gold'])
+    await front.councilFetchSpeechBytes('One line.','opening',null,'',mood);
+  await front.councilSpeak('One line.','pick');
+  await front.councilFetchSpeechBytes('Reward.','achievement');
+  assert.deepEqual(sent.map(x=>x.generation_config.emotion),['confident','excited','skeptical','agitated','frustrated','determined','agitated','triumphant']);
+  assert.ok(sent.every(x=>x.voice==='test'));
+  assert.ok(sent.every((x,i)=>x.transcript===calls[i].text));
+});
+
+test('one continuous trophy reveal, one score, no second fanfare after pause or FX toggle',async()=>{
+  const {run,click,frame,node}=rig(['A','B']);
+  run(`
+    let loads=0,starts=0,innerWidth=1000,innerHeight=800,devicePixelRatio=1,
+        musicOn=true,soundtrackVolume=.35,performance={now:()=>0};
+    function ensureAudio(){}
+    function requestAnimationFrame(){}
+    function cancelAnimationFrame(){}
+    function addEventListener(){}
+    function removeEventListener(){}
+    const audioCtx={currentTime:0,decodeAudioData:async()=>({duration:8}),
+      createGain:()=>({gain:{setTargetAtTime(){}},connect(){},disconnect(){}}),
+      createBufferSource:()=>({start(){starts++},connect(){}})};
+    fetch=async url=>{if(url==='coronation.mp3')loads++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(16)}};
+    document.querySelector('.pc-sentinel').dataset={};
+    document.querySelector('.pc-flight').getContext=()=>({setTransform(){}});
+  `);
+  run(fs.readFileSync(path.join(__dirname,'../council-stage.js'),'utf8'));
+  click('#procession-fruit');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.doesNotMatch(frame(),/golden-banana.webp/);
+  assert.equal(run('starts'),0);
+  click('[data-next]');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((frame().match(/golden-banana.webp/g)||[]).length,1);
+  assert.match(frame(),/Vacant Throne/);
+  assert.equal(node('header span').textContent,'02  /  02');
+  assert.equal(run('starts'),1);
+  click('[data-hold]');click('[data-hold]');
+  click('[data-score]');click('[data-score]');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(run('loads'),1);assert.equal(run('starts'),1);
+  click('[data-exit]');
+});
+
