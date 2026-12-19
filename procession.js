@@ -206,8 +206,15 @@
       hold=get('[data-hold]'),voice=get('[data-voice]'),skip=get('[data-exit]');
     const abort=new AbortController();
     let index=-1,timer,serial=0,paused=false,silent=!councilVoiceEnabled,closed=false;
-    const markVoice=()=>{voice.textContent=silent?'Voice off':'Voice on';voice.setAttribute('aria-pressed',String(!silent))};
-    const stop=()=>{serial++;clearTimeout(timer);councilStopVoice()};
+    let device=false,utterance=null;
+    const markVoice=()=>{voice.textContent=silent?'Voice off':device?'Device voice':'Voice on';voice.setAttribute('aria-pressed',String(!silent))};
+    const stop=()=>{
+      serial++;clearTimeout(timer);councilStopVoice();
+      if(utterance){
+        utterance.onend=utterance.onerror=null;
+        window.speechSynthesis.cancel();utterance=null;
+      }
+    };
     function finish(){
       if(closed)return;
       closed=true;
@@ -230,7 +237,32 @@
       const duration=Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
       if(silent){wait(duration);return}
       wait(duration+4000);
-      const failed=()=>{if(token===serial){silent=true;markVoice();wait(duration)}};
+      const textOnly=()=>{if(token===serial){silent=true;markVoice();wait(duration)}};
+      function failed(){
+        if(token!==serial)return;
+        const synth=window.speechSynthesis;
+        if(!synth||!window.SpeechSynthesisUtterance){textOnly();return}
+        try{
+          const voices=synth.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));
+          const local=voices.find(v=>v.lang==='en-CA')||voices.find(v=>v.default)||voices[0];
+          if(!local){textOnly();return}
+          device=true;markVoice();
+          utterance=new SpeechSynthesisUtterance(text);
+          utterance.voice=local;utterance.lang=local.lang;
+          utterance.rate=.97;utterance.volume=Math.min(1,councilVoiceVolume);
+          utterance.onstart=()=>{if(token===serial)duckMusic(duration/1000+2)};
+          utterance.onend=()=>{
+            if(token!==serial)return;
+            utterance=null;councilRestoreMusic();wait(850);
+          };
+          utterance.onerror=()=>{
+            if(token!==serial)return;
+            utterance=null;councilRestoreMusic();textOnly();
+          };
+          synth.speak(utterance);
+        }catch{textOnly()}
+      }
+      if(device){failed();return}
       councilSpeak(text,'opening',()=>{if(token===serial){councilRestoreMusic();wait(850)}},
         ()=>wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600)),failed,
         null,scene.gold?'achievement-hijack':scene.seat?'personal-callback':'opening-sting');
@@ -269,6 +301,8 @@
       else if(e.key==='ArrowRight'&&!scenes[index].final){e.preventDefault();go(index+1)}
     });
     dialog.showModal();active=true;markVoice();
+    // Warm up the local voice list in case the remote service is unavailable.
+    if(!silent)window.speechSynthesis?.getVoices();
     writeLines(file.seats,abort.signal);
     if(practice)playCouncilStinger();
     go(0);

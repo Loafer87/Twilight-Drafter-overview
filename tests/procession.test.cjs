@@ -133,3 +133,20 @@ test('blank rehearsal uses sample delegates without filling actual seats',()=>{
   run('begin()');
   assert.equal(run('playerName(0)'),'Player 1');
 });
+test('when cloud speech fails the ceremony uses an installed English voice and cancels on exit',()=>{
+  const {run,click,node}=rig(['A','B']);
+  run(`councilVoiceEnabled=true;
+    const councilVoiceVolume=1;
+    function councilSpeak(line,mode,done,start,failed){failed()}
+    let spoken=null;
+    class LocalSpeech {constructor(text){this.text=text}}
+    window.SpeechSynthesisUtterance=LocalSpeech;
+    window.speechSynthesis={getVoices:()=>[{localService:false,lang:'en-US'},{localService:true,lang:'en-CA'}],
+      speak:u=>spoken=u,cancel:()=>spoken=null}`);
+  click('#procession-rehearse');
+  assert.equal(node('[data-voice]').textContent,'Device voice');
+  assert.equal(run('spoken.voice.localService'),true);
+  assert.match(run('spoken.text'),/Collins Prime/);
+  click('[data-exit]');
+  assert.equal(run('spoken'),null);
+});
