@@ -1,0 +1,99 @@
+#procession-panel {
+  margin:18px 0 24px;padding:17px 18px;border:1px solid #ad8c4e55;border-radius:10px;
+  background:linear-gradient(110deg,#35204f80,#12122a);
+}
+#procession-panel label {display:flex;align-items:center;gap:9px;font:700 17px 'Cinzel',serif;color:#ffe5a3;cursor:pointer}
+#procession-panel input {accent-color:#efc36a;width:18px;height:18px;margin:0}
+#procession-panel span {display:block;margin:.4em 0 .8em;color:#dbd4e3;line-height:1.35}
+#procession-panel small {display:inline-block;margin:6px 0;color:#c5b7d5;font-size:14px}
+#procession-panel button,#procession button {
+  border:1px solid #efcf876b;background:#150f26b8;border-radius:5px;color:#ffe9b4;
+  font:600 16px 'Rajdhani',sans-serif;padding:10px 19px;cursor:pointer;min-height:42px;
+}
+#procession-panel button {margin-right:12px}
+#procession button:hover,#procession-panel button:hover {border-color:#ffe3a0;color:white;background:#452f54}
+body:has(#procession[open]) {overflow:hidden}
+#procession {
+  --shine:164,98,251;--rim:151,144,255;--metal:#f5d491;
+  position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;
+  border:0;padding:0;color:#fff7dc;background:#050512;isolation:isolate;overflow:hidden;
+  text-align:center;font-family:'Rajdhani',system-ui,sans-serif;
+}
+#procession[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#procession::backdrop {background:#04030b}
+#procession.pc-gold {--shine:240,140,40;--rim:255,190,81;--metal:#ffdc7f;background:#100908}
+.pc-sky,.pc-sky:before,.pc-sky:after {position:absolute;inset:0;pointer-events:none;content:""}
+.pc-sky {
+  z-index:-1;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 98%,rgba(var(--rim),.7),transparent 27%),
+    radial-gradient(ellipse at 50% 60%,rgba(var(--shine),.24),transparent 65%),
+    radial-gradient(ellipse at 5% 75%,rgba(var(--shine),.13),transparent 34%),
+    radial-gradient(ellipse at 90% 15%,rgba(var(--rim),.1),transparent 38%);
+}
+.pc-sky:before {
+  inset:-20%;opacity:.75;
+  background-image:radial-gradient(1px 1px at 15% 22%,white,transparent),radial-gradient(1px 1px at 64% 51%,#fee5af,transparent),
+    radial-gradient(1.7px 1.7px at 28% 10%,#ede1ff,transparent),radial-gradient(1px 1px at 25% 70%,white,transparent),
+    radial-gradient(2px 2px at 50% 50%,white,transparent);
+  background-size:97px 103px,79px 89px,211px 199px,67px 131px,313px 377px;
+  animation:pc-drift 85s linear infinite alternate;
+}
+.pc-sky:after {
+  top:87%;left:-25%;width:150%;height:85%;border-radius:50%;
+  border-top:2px solid #fff3d6;background:linear-gradient(rgba(var(--rim),.2),transparent 15%),#050412;
+  box-shadow:0 -1px 8px #fff8da,0 -5px 15px rgba(var(--rim),.8),0 -22px 90px rgba(var(--shine),.44),inset 0 6px 14px rgba(var(--rim),.4)
+}
+#procession header,#procession footer {
+  display:flex;align-items:center;justify-content:center;gap:12px;padding:clamp(10px,2.7vh,32px) 4vw;
+}
+#procession header {justify-content:space-between;letter-spacing:.19em;text-transform:uppercase;color:var(--metal);font-size:14px}
+#procession header span {position:absolute;left:50%;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+#procession [data-next] {background:linear-gradient(120deg,#ffebae,#dca954);color:#241530;border-color:#ffdf93;min-width:138px;font-weight:700}
+#procession [data-next]:hover {background:#ffefba;color:#251632}
+#procession button:focus:not(:focus-visible) {outline:0}
+#procession button[hidden] {display:none}
+.pc-frame {overflow:auto;display:flex;flex-direction:column;align-items:center;padding:1vh 5vw 5vh}
+.pc-frame article {width:min(100%,1180px);margin:auto;animation:pc-rise .85s ease-out both;overflow-wrap:anywhere}
+.pc-seal {display:block;margin:0 auto 2vh;color:var(--metal);width:min(31vh,53vw);filter:drop-shadow(0 0 15px rgba(var(--shine),.45))}
+.pc-person .pc-seal {width:min(23vh,44vw)}
+.pc-gold .pc-seal {filter:drop-shadow(0 0 26px #ffad3760);animation:pc-coronation 1.7s ease-out}
+.pc-dial {animation:pc-turn 70s linear infinite}
+.pc-tag,.pc-foot {color:var(--metal);font-size:clamp(15px,1.38vw,24px);text-transform:uppercase;letter-spacing:.22em;line-height:1.3}
+.pc-frame h2 {
+  margin:1.4vh 0;color:#fff3c7;line-height:1.08;font:700 clamp(32px,min(6.1vw,9.4vh),124px)/1.1 'Cinzel',Georgia,serif;
+  text-wrap:balance;text-shadow:0 0 45px rgba(var(--shine),.3);letter-spacing:.018em;
+}
+.pc-frame h2.pc-long {font-size:clamp(28px,min(5vw,8vh),84px)}
+.pc-role {font:600 clamp(17px,2vw,36px)/1.25 'Cinzel',Georgia,serif;color:#f2cf8d}
+.pc-frame p {width:min(100%,44em);margin:2.8vh auto 0;line-height:1.34;font-size:clamp(19px,min(2.15vw,3.7vh),40px);color:#fffaf4;font-weight:500;text-wrap:balance}
+.pc-frame p:before {content:"";display:block;width:150px;height:1px;background:linear-gradient(90deg,transparent,var(--metal),transparent);margin:0 auto 2.1vh}
+.pc-foot {margin-top:2vh;font-size:clamp(12px,1.1vw,20px);letter-spacing:.12em;color:#dbcfea}
+.pc-frame dl {margin:2.5vh auto 0;display:flex;justify-content:center}
+.pc-frame dl div {padding:0 3.5vw;display:flex;flex-direction:column-reverse}
+.pc-frame dl div+div {border-left:1px solid #f5d49166}
+.pc-frame dd {margin:0;font:600 clamp(22px,3.7vh,48px) 'Cinzel',serif}
+.pc-frame dt {text-transform:uppercase;letter-spacing:.13em;color:var(--metal);font-size:clamp(12px,1.15vw,21px)}
+.pc-frame ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;margin:3vh auto 0;padding:0;width:min(100%,810px);gap:0 4vw;text-align:left}
+.pc-frame li {padding:1.2vh 0;border-bottom:1px solid #eac47c55;font-size:clamp(18px,3.8vh,42px);display:flex;gap:12px}
+.pc-frame li span {color:var(--metal);min-width:1.4em;text-align:center}
+@keyframes pc-turn {to{transform:rotate(360deg)}}
+@keyframes pc-drift {to{transform:translate(8%,6%) rotate(4deg)}}
+@keyframes pc-rise {from{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes pc-coronation {from{transform:scale(.55) rotate(-15deg);opacity:0}}
+@media(max-width:600px){
+  #procession header span {display:none}
+  #procession footer {gap:6px;padding-inline:6px}
+  #procession button {font-size:14px;padding:8px 11px}
+  #procession [data-next] {min-width:98px}
+  .pc-frame ol {gap:0 12px}
+  .pc-frame li {font-size:19px;gap:4px}
+}
+@media(max-height:600px){
+  .pc-seal,.pc-person .pc-seal {width:16vh}
+  #procession header,#procession footer {padding-block:5px}
+  .pc-frame p {font-size:16px}
+  .pc-frame {padding-bottom:1vh}
+}
+@media(prefers-reduced-motion:reduce){
+  #procession *,#procession *:before {animation:none!important}
+}

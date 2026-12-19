@@ -80,7 +80,8 @@ showCouncilIntelligence=function(result,ctx,achievement,done){
   const el=$('#councilIntel');
   councilHideVerdictRoster();el.classList.remove('opening','verdict');
   $('.intel-status b').textContent='COUNCIL INTELLIGENCE // UNSOLICITED ANALYSIS';
-  $('.intel-kicker').textContent='Behavioral Assessment';
+  const mood=councilTemper();
+  $('.intel-kicker').textContent=({ceremonial:'Ceremonial',unrestricted:'Unrestricted',instability:'System instability'})[mood]+'  •  Assessment';
   $('.intel-title').textContent='The Council Has Opinions';
   councilPickScreen(result,ctx,achievement,done);
   councilRenderTransmission(result.text,'pick');

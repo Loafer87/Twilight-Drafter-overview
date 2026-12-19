@@ -59,10 +59,19 @@ function councilApplyTableLoreSeed(){
   }
   store.meta.tableLoreSeed=COUNCIL_TABLE_LORE_VERSION;councilSaveStore(store);
 }
-function councilLoreFor(playerOrId){const store=councilLoadStore(),profile=councilFindProfile(store,playerOrId);return profile?.lore?[...profile.lore]:[]}
+// Keep the original dossiers intact. Historical titles are never authority for the current holder.
+function councilDossierLore(profile){
+  return (profile?.lore||[]).map(line=>{
+    if(line.startsWith('Reigning Banana Tyrant after'))return 'Once styled himself the Banana Tyrant after back-to-back victories. Still considers the throne hereditary.';
+    if(line.startsWith('Has one long-ago victory'))return 'Once endured a championship drought. The Council keeps the commemorative mug.';
+    if(line.startsWith('Won the most recent game played without'))return 'Once claimed a win in Joshua’s absence should make her champion. Joshua disputed the jurisdiction.';
+    return line;
+  });
+}
+function councilLoreFor(playerOrId){const store=councilLoadStore(),profile=councilFindProfile(store,playerOrId);return councilDossierLore(profile)}
 councilApplyTableLoreSeed();
 const councilHistoryForBeforeLore=councilHistoryFor;
-councilHistoryFor=function(playerOrId){const h=councilHistoryForBeforeLore(playerOrId);return{...h,tableLore:h.profile?.lore?[...h.profile.lore]:[]}};
+councilHistoryFor=function(playerOrId){const h=councilHistoryForBeforeLore(playerOrId);return{...h,tableLore:councilDossierLore(h.profile)}};
 const councilContextBeforeLore=councilContext;
 councilContext=function(a,f){const ctx=councilContextBeforeLore(a,f);ctx.history={...(ctx.history||{}),tableLore:councilLoreFor(ctx.playerId||ctx.player)};ctx.tableLore=councilMergeLore(ctx.tableLore,[COUNCIL_WETTY_DREDDYS_LORE]);if(ctx.faction==='The Arborec')ctx.tableLore=councilMergeLore(ctx.tableLore,[COUNCIL_ARBOREC_CHRIS_LORE]);return ctx};
 if(typeof councilHistoryPayload==='function'){
