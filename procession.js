@@ -104,9 +104,22 @@
       if(!Array.isArray(lines)||lines.length!==seats.length)return;
       lines.forEach((line,i)=>{
         if(typeof line==='string'&&line.trim()&&line.length<=165&&!/[<>/#*\n]/.test(line))
-          seats[i].line=line.trim();
+          Object.assign(seats[i],{line:line.trim(),generated:true});
       });
     }catch{/* Local writing is ready from frame one. */}
+  }
+  async function writeWelcome(scene,count,signal){
+    try{
+      const r=await fetch(COUNCIL_V7_API,{method:'POST',signal,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({mode:'opening',totalPlayers:count,tableLore:[
+          'The Council has just connected to Collins Prime. Give the room a fresh, dry opening line in 18 to 24 words. The player introductions and title ceremony come later.'
+        ]})});
+      if(!r.ok)return;
+      const {commentary,fastOpeningSource}=await r.json();
+      if(fastOpeningSource==='ai-opening'&&typeof commentary==='string'&&commentary.length<240&&
+        !commentary.includes('delegations are seated.')&&!/[<>/#*]/.test(commentary))
+        Object.assign(scene,{line:commentary.trim(),generated:true});
+    }catch{/* Continue with the scripted opening. */}
   }
   // Original, engraved insignia inside a rotating brass astrolabe.
   const glyphs={
@@ -142,7 +155,7 @@
       <h2 class="${scene.title.length>20?'pc-long':''}">${esc(scene.title)}</h2>
       ${scene.sub?'<div class="pc-role">'+esc(scene.sub)+'</div>':''}
       ${data}
-      <p>${esc(scene.seat?.line||scene.line)}</p>
+      <p>${esc(scene.line)}</p>
       ${scene.foot?'<div class="pc-foot">'+esc(scene.foot)+'</div>':''}
     </article>`;
   }
@@ -233,7 +246,7 @@
         timer=setTimeout(()=>{if(serial===token&&!paused)go(index+1)},delay);
       };
       const name=scene.seat?.name;
-      const text=((name?name+'. ':'')+(scene.seat?.line||scene.line)).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
+      const text=((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
       const duration=Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
       if(silent){wait(duration);return}
       wait(duration+4000);
@@ -264,7 +277,11 @@
       }
       if(device){failed();return}
       councilSpeak(text,'opening',()=>{if(token===serial){councilRestoreMusic();wait(850)}},
-        ()=>wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600)),failed,
+        provider=>{
+          if(token!==serial)return;
+          voice.textContent=provider==='cartesia'?'Cartesia':provider==='openai-fallback'?'OpenAI voice':'AI voice';
+          wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600));
+        },failed,
         null,scene.gold?'achievement-hijack':scene.seat?'personal-callback':'opening-sting');
     }
     function go(i){
@@ -273,11 +290,15 @@
       if(i>=scenes.length){finish();return}
       index=i;
       const scene=scenes[i];
+      // Freeze the caption and speech together even if a response arrives mid-scene.
+      if(scene.seat){scene.line=scene.seat.line;scene.generated=scene.seat.generated}
+      scenes[i]={...scene};
+      markVoice();
       if(scene.gold&&!paused)salute();
       dialog.classList.toggle('pc-gold',!!scene.gold);
       dialog.classList.toggle('pc-person',!!scene.seat);
       frame.innerHTML=display(scene,file.seats,practice);frame.scrollTop=0;
-      get('header span').textContent=String(i+1).padStart(2,'0')+'  /  '+String(scenes.length).padStart(2,'0');
+      get('header span').textContent=(scene.generated?'AI commentary  ·  ':'')+String(i+1).padStart(2,'0')+'  /  '+String(scenes.length).padStart(2,'0');
       hold.hidden=!!scene.final&&!paused;
       skip.hidden=!!scene.final&&!practice;
       next.textContent=scene.final?(practice?'Back to setup':'Begin draft ›'):'Next ›';
@@ -303,6 +324,7 @@
     dialog.showModal();active=true;markVoice();
     // Warm up the local voice list in case the remote service is unavailable.
     if(!silent)window.speechSynthesis?.getVoices();
+    writeWelcome(scenes[1],file.seats.length,abort.signal);
     writeLines(file.seats,abort.signal);
     if(practice)playCouncilStinger();
     go(0);

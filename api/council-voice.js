@@ -1,3 +1,4 @@
+const preview=require('../lib/council-preview.cjs');
 function allowedOrigin(origin){return origin==='https://loafer87.github.io'||origin==='https://twilight-drafter-overview.vercel.app'||/^https:\/\/twilight-drafter-overview-[a-z0-9-]+\.vercel\.app$/i.test(origin)}
 function setCors(req,res){const origin=String(req.headers?.origin||'');if(origin&&allowedOrigin(origin))res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');return origin}
 function safeText(value){return String(value||'').replace(/[*_#`]/g,'').trim().slice(0,4096)}
@@ -74,6 +75,7 @@ module.exports=async function handler(req,res){
   if(origin&&!allowedOrigin(origin))return res.status(403).json({error:'Origin not allowed'});
   if(req.method==='GET')return res.status(200).json({ok:true,configured:Boolean((cartesiaKey&&voiceId)||openaiKey),provider:cartesiaKey&&voiceId?'cartesia':'openai-fallback',cartesiaConfigured:Boolean(cartesiaKey&&voiceId),openaiFallbackConfigured:Boolean(openaiKey),model:cartesiaKey&&voiceId?CARTESIA_MODEL:(process.env.OPENAI_TTS_MODEL||'gpt-4o-mini-tts'),directorEmotion:true,format:'wav'});
   if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+  if(preview.enabled&&!cartesiaKey&&!openaiKey)return preview.forward('council-voice',req.body,res);
   const text=safeText(req.body?.text),mode=['opening','pick','verdict','achievement'].includes(req.body?.mode)?req.body.mode:'pick',directorMode=safeText(req.body?.directorMode).slice(0,80);
   if(!text)return res.status(400).json({error:'No speech text supplied'});
   if(!cartesiaKey||!voiceId){
