@@ -15,15 +15,15 @@ function verdictDirective(ctx={}){
     'FINAL VERDICT TONE: find the collective absurdity, danger, contradiction, economy, arms race, political dysfunction or looming table relationship created by the roster. The Council may be unfair, dark, profane or delighted by the consequences. One table-level thesis is better than five mini-reviews.'
   ];
 }
-function enrich(ctx={}){
-  const extra=[...flavorLore(ctx),...innuendoLore(ctx)];
+function enrich(ctx={},relay=false){
+  const extra=relay?[]:[...flavorLore(ctx),...innuendoLore(ctx)];
   const register={
     ceremonial:'Maintain the decorum of a state funeral for a very small empire.',
     unrestricted:'Let the ceremonial mask slip. Be sharply specific and dry about observed choices.',
     instability:'You are losing composure. One brief outburst about actual draft behaviour, then recover your dignity.'
   }[ctx.councilTemper];
   if(typeof register==='string')extra.unshift('Council performance direction, never read aloud. '+register);
-  if(ctx.mode==='verdict')extra.push(...verdictDirective(ctx));
+  if(!relay&&ctx.mode==='verdict')extra.push(...verdictDirective(ctx));
   return{...ctx,tableLore:mergeUnique(ctx.tableLore,extra),factionFlavor:{selected:flavorFor(ctx.faction),rejected:(ctx.rejected||[]).map(flavorFor).filter(Boolean).slice(0,2)}};
 }
 function oddCount(text,re){const m=String(text||'').match(re);return(m?m.length:0)%2===1}
@@ -138,9 +138,11 @@ async function processionLines(body,res){
 
 module.exports=async function handler(req,res){
   if(req.method==='POST'&&req.body?.mode==='procession')return processionLines(req.body,res);
-  if(req.method==='POST'&&req.body)req.body=enrich(req.body);
+  const relay=preview.enabled&&(!process.env.OPENAI_API_KEY||!process.env.OPENAI_MODEL);
+  // The existing service adds its own flavour and comedy context.
+  if(req.method==='POST'&&req.body)req.body=enrich(req.body,relay);
   if(req.method!=='POST')return councilV6(req,res);
-  if(preview.enabled&&(!process.env.OPENAI_API_KEY||!process.env.OPENAI_MODEL))return preview.forward('council-v7',req.body,res);
+  if(relay)return preview.forward('council-v7',req.body,res);
   const started=Date.now(),mode=req.body?.mode==='opening'?'opening':req.body?.mode==='verdict'?'verdict':'pick';
   if(mode==='opening'){
     const fast=await openingTake(req.body||{});console.info('[council-v7] fast opening',{source:fast.source,elapsedMs:Date.now()-started});

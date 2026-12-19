@@ -150,3 +150,46 @@ test('when cloud speech fails the ceremony uses an installed English voice and c
   click('[data-exit]');
   assert.equal(run('spoken'),null);
 });
+test('prepare one cue and reuse the exact displayed welcome with live narration',async()=>{
+  const {run,click,node,frame}=rig(['A','B']);
+  run(`councilVoiceEnabled=true;
+    let councilVoiceSource=null, prepared=[],played=[];
+    fetch=async()=>({ok:true,json:async()=>({fastOpeningSource:'ai-opening',commentary:'The chairs have voted to leave.'})});
+    function councilFetchSpeechBytes(text){prepared.push(text);return Promise.resolve(new ArrayBuffer(1))}
+    function councilSpeak(text,mode,done,start,fail,bytes){played.push({text,queued:Boolean(bytes)});start('cartesia')}`);
+  click('#procession-rehearse');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(run('prepared.length'),1);
+  assert.equal(run('prepared[0]'),'The chairs have voted to leave.');
+  click('[data-next]');
+  assert.match(frame(),/The chairs have voted to leave/);
+  assert.equal(run('played[1].queued'),true);
+  assert.equal(node('[data-voice]').textContent,'Cartesia');
+  assert.match(node('header span').textContent,/AI commentary/);
+  click('[data-exit]');
+});
+function previewService(env,fetch){
+  const context=vm.createContext({process:{env},fetch,crypto,AbortSignal,Buffer,module:{exports:{}}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../lib/council-preview.cjs'),'utf8'),context);
+  return context.module.exports;
+}
+test('the live service integration is only active for the rehearsal branch',async()=>{
+  const branch={VERCEL_GIT_COMMIT_REF:'feature/council-awakens',VERCEL_ENV:'preview'};
+  assert.equal(previewService({...branch,VERCEL_ENV:'production'}).enabled,false);
+  assert.equal(previewService({...branch,VERCEL_GIT_COMMIT_REF:'unrelated'}).enabled,false);
+  const sent=[];
+  const service=previewService(branch,async (url,opts)=>{
+    sent.push({url,opts});
+    return {ok:true,json:async()=>({fastOpeningSource:'ai-opening',commentary:'The delegation is under review.'})};
+  });
+  const res={setHeader(){},status(n){this.code=n;return this},json(body){this.body=body}};
+  await service.introductions([{title:'A'},{title:'B'}],res);
+  assert.equal(res.body.lines.length,2);
+  assert.equal(res.body.lines[0],'The delegation is under review.');
+  assert.equal(sent[0].url,'https://twilight-drafter-overview.vercel.app/api/council-v7');
+  assert.deepEqual(Object.keys(sent[0].opts.headers),['Content-Type']);
+  assert.notEqual(JSON.parse(sent[0].opts.body).transmissionNonce,JSON.parse(sent[1].opts.body).transmissionNonce);
+  await service.forward('unrelated',{},res);
+  assert.equal(sent.length,2);
+  assert.equal(res.code,502);
+});

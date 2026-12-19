@@ -111,7 +111,7 @@
   async function writeWelcome(scene,count,signal){
     try{
       const r=await fetch(COUNCIL_V7_API,{method:'POST',signal,headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({mode:'opening',totalPlayers:count,tableLore:[
+        body:JSON.stringify({mode:'opening',totalPlayers:count,transmissionNonce:councilTransmissionNonce(),tableLore:[
           'The Council has just connected to Collins Prime. Give the room a fresh, dry opening line in 18 to 24 words. The player introductions and title ceremony come later.'
         ]})});
       if(!r.ok)return;
@@ -238,6 +238,23 @@
         $('#stageScreen').scrollIntoView({block:'start',behavior:'instant'});
       }
     }
+    function spokenText(scene){
+      const name=scene.seat?.name;
+      return ((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
+    }
+    const delivery=scene=>scene.gold?'achievement-hijack':scene.seat?'personal-callback':'opening-sting';
+    // Only prepare the next audible cue. Wait for its writing pass and never
+    // let a late result overwrite a caption that is already on screen.
+    let welcomeReady,linesReady;
+    async function prepareNext(i){
+      const upcoming=scenes[i];
+      if(!upcoming||typeof councilFetchSpeechBytes!=='function')return;
+      if(i===1)await welcomeReady;
+      if(upcoming.seat)await linesReady;
+      if(closed||silent||device||paused||index!==i-1||upcoming.audio)return;
+      const text=spokenText({...upcoming,line:upcoming.seat?.line||upcoming.line});
+      upcoming.audio={text,bytes:councilFetchSpeechBytes(text,'opening',abort.signal,delivery(upcoming)).catch(()=>null)};
+    }
     function narrate(){
       const token=++serial, scene=scenes[index];
       const wait=delay=>{
@@ -245,8 +262,7 @@
         clearTimeout(timer);
         timer=setTimeout(()=>{if(serial===token&&!paused)go(index+1)},delay);
       };
-      const name=scene.seat?.name;
-      const text=((name?name+'. ':'')+scene.line).replace(/[\/\\*_#]/g,' ').replace(/\s+/g,' ');
+      const text=spokenText(scene);
       const duration=Math.min(10800,Math.max(5200,text.split(' ').length*340+1000));
       if(silent){wait(duration);return}
       wait(duration+4000);
@@ -280,9 +296,10 @@
         provider=>{
           if(token!==serial)return;
           voice.textContent=provider==='cartesia'?'Cartesia':provider==='openai-fallback'?'OpenAI voice':'AI voice';
+          prepareNext(index+1);
           wait(Math.max(duration,1000*(councilVoiceSource?.buffer.duration||0)+1600));
         },failed,
-        null,scene.gold?'achievement-hijack':scene.seat?'personal-callback':'opening-sting');
+        scene.audio?.text===text?scene.audio.bytes:null,delivery(scene));
     }
     function go(i){
       if(closed)return;
@@ -324,8 +341,8 @@
     dialog.showModal();active=true;markVoice();
     // Warm up the local voice list in case the remote service is unavailable.
     if(!silent)window.speechSynthesis?.getVoices();
-    writeWelcome(scenes[1],file.seats.length,abort.signal);
-    writeLines(file.seats,abort.signal);
+    welcomeReady=writeWelcome(scenes[1],file.seats.length,abort.signal);
+    linesReady=writeLines(file.seats,abort.signal);
     if(practice)playCouncilStinger();
     go(0);
   }
