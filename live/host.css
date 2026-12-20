@@ -115,3 +115,44 @@ html:has(#liveCouncil[open]){overflow:hidden}
 #liveCouncil .lc-popup[data-name=pair] section{text-align:center;padding:12px}
 #host-pin{font:700 3em Rajdhani,sans-serif;color:#8ef3ed;letter-spacing:.16em}
 #reckoning #host-unlink,#chronicles #host-unlink{position:fixed;right:12px;bottom:4px;z-index:50;background:#06091fdf;padding:3px 8px;min-height:22px;font:600 14px Rajdhani,sans-serif;color:#a2e9e8;border:1px solid #8ef3ed44;border-radius:4px}
+/* Broadcast identities share the Council lens and voice meter. */
+#liveCouncil .lc-override[hidden]{display:none}
+.lc-override[data-alert=news]{--signal:#66f6ff;--field:#064d67}
+.lc-override[data-alert=rival]{--signal:#ff99db;--field:#720c57}
+.lc-override[data-alert=roast]{--signal:#ffc172;--field:#633010}
+.lc-override[data-alert=nuclear]{--signal:#ff553b;--field:#ac0e12}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]){
+  isolation:isolate;gap:clamp(10px,2.7vh,36px);justify-content:safe center;
+  background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--field) 81%,transparent),#060414e6 71%),url(../galaxy-sky.webp) center/cover;
+  box-shadow:inset 0 0 14vmin color-mix(in srgb,var(--field) 70%,transparent)
+}
+.lc-override[data-alert]:not([data-alert=""]):before{
+  content:'';position:absolute;inset:3.8vh 2.5vw;pointer-events:none;z-index:-1;
+  border-block:1px solid color-mix(in srgb,var(--signal) 48%,transparent);
+  background:repeating-linear-gradient(-60deg,var(--signal) 0 6px,transparent 6px 12px) left top / 11% 6px no-repeat,
+  repeating-linear-gradient(-60deg,var(--signal) 0 6px,transparent 6px 12px) right bottom / 11% 6px no-repeat
+}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]) small{
+  font-size:clamp(14px,1.4vw,32px);letter-spacing:.25em;color:var(--signal);text-shadow:0 1px 5px #080316;
+  display:flex;gap:1em;align-items:center;justify-content:center;margin-bottom:1.3vh
+}
+.lc-override[data-alert]:not([data-alert=""]) small:before,.lc-override[data-alert]:not([data-alert=""]) small:after{content:'';height:1px;width:10vw;background:currentColor}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]) h2{font-size:clamp(29px,min(4.6vw,8vh),104px);max-width:22em;letter-spacing:-.02em;line-height:1.06}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]) p{font-size:clamp(21px,min(2.28vw,4.6vh),54px);max-width:39em}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]) b:empty{display:none}
+#liveCouncil .lc-override[data-alert]:not([data-alert=""]) button{border-color:color-mix(in srgb,var(--signal) 58%,transparent);padding-inline:2.4em}
+#liveCouncil .lc-override[data-alert=nuclear] small{color:#ffdebc;letter-spacing:.31em}
+#liveCouncil .lc-override[data-alert=nuclear] h2{text-shadow:0 0 38px #ff4b29a8;color:#fff0db}
+.lc-override[data-alert=nuclear]:after{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:repeating-radial-gradient(circle at center,#ff765546 0 1px,transparent 1.5px 8vmin);
+  mask-image:linear-gradient(90deg,#000,transparent 32%,transparent 68%,#000)
+}
+@media(prefers-reduced-motion:no-preference){
+  .lc-override[data-alert=nuclear]:after{animation:lc-shock 2.6s cubic-bezier(.1,.78,.2,1) both}
+  .lc-override[data-alert=nuclear] h2{animation:lc-verdict .62s 1.05s both}
+  .lc-override[data-alert=nuclear] p{animation:lc-rise .55s 1.36s both}
+  .lc-override[data-alert=news] h2,.lc-override[data-alert=rival] h2{animation:lc-verdict .55s .12s both}
+  @keyframes lc-shock{0%{opacity:0;transform:scale(.3)}45%{opacity:1}100%{opacity:.6;transform:scale(1.18)}}
+  @keyframes lc-verdict{from{opacity:0;transform:scale(1.12);filter:blur(12px)}to{opacity:1;transform:none;filter:none}}
+}

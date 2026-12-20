@@ -45,18 +45,51 @@
     const toggle=(key,label)=>'<label>'+label+button(s[key]?'On':'Off',{op:'setting',key,before:s[key]},s[key]?'primary':'',label+(s[key]?' on':' off'))+'</label>';
     const audio=(key,title)=>'<label>'+title+button(s[key]?'On':'Off',{op:key,before:s[key]},s[key]?'primary':'',title+(s[key]?' on':' off'))+'</label>'+
       '<label>'+title+' <output>'+s[key+'Volume']+'%</output><input type="range" aria-label="'+title+' volume" min="'+(key==='music'?5:50)+'" max="'+(key==='music'?100:150)+'" step="5" data-key="'+key+'Volume" value="'+s[key+'Volume']+'"></label>';
-    return '<section><small>TV audio</small>'+audio('voice','Council voice')+audio('music','Music')+'</section>'+
-      '<section><small>House rules</small>'+toggle('review','Review all reports')+toggle('ai','AI commentary')+
+    return '<section><small>TV audio</small>'+audio('voice','Council voice')+audio('music','Music')+toggle('adaptive','Dynamic soundtrack')+
+      '<p>'+(!s.music?'Turn on music to hear the score.':s.adaptive?'Score · '+['Opening','Escalation','Endgame'][s.level]:'Original score')+'</p></section>'+
+      '<section><small>House rules</small>'+toggle('review','Review all reports')+toggle('bulletins','News & rivalry alerts')+toggle('ai','AI commentary')+
       '<p>When AI is on, airing a report sends player names and any approved statement to the Council service.</p>'+
       options('Time between interruptions','pace',[15,30,60,120].map(x=>[x,x+' sec']))+
       options('Unsolicited commentary','asides',[[0,'Off'],[15,'15 min'],[30,'30 min'],[60,'60 min']])+'</section>';
   }
+  let target=0,topic=0,armUntil=0,armTimeout;
+  const topics=['Trade talks','Terrible move','Broken treaty','Fleet disaster','Golden Banana','Taking forever'];
+  const pads=[['impact','Orbital strike','M3 12h4l2-8 3 16 3-12 2 4h4'],['choir','Divine approval','M12 2v20M2 12h20M5 5l14 14M5 19L19 5'],
+    ['gavel','Order!','M3 21h11M7 5l4-3 6 7-4 4zM13 10l8 9M5 6l7 8M10 1l8 8'],['duel','War drums','M3 3l17 17M4 16l4 4M3 21L21 3M16 20l4-4'],
+    ['dispatch','News flash','M4 8v8h4l10 5V3L8 8zM8 16l2 5H6l-2-5M21 9v6'],['warp','Hyperspace','M2 7h8l5 5-5 5H2M15 5l7 7-7 7M2 12h8']];
+  function disarm(){
+    armUntil=0;clearTimeout(armTimeout);
+  }
+  function board(){
+    const who=s.players[target]?.name||'';
+    const armed=armUntil>Date.now();
+    const rival=s.grudges?.find(pair=>pair.includes(target));
+    const cue=mode=>({op:'cue',mode,i:target,kind:topic});
+    const pick=(key,label,values,n)=>'<label>'+label+'<select data-key="'+key+'">'+values.map((v,i)=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+    const live=s.air?'<div class="sb-live"><small>On air</small><p>'+esc(s.broadcast)+'</p>'+button('Stop broadcast',{op:'stop',before:s.air},'danger')+'</div>':'';
+    const radio=pads.map(([key,label,path])=>button(label,{op:'pad',key},'sb-pad',label,!!s.air||!s.fxVolume)
+      .replace('>'+label,'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+label)).join('');
+    const lock=!!s.air||s.cooling;
+    const nuclear=armed?'<div class="sb-armed"><small>Armed · '+esc(who)+'</small><p>'+esc(topics[topic])+' · Locks again in 8 seconds</p><div class="buttons">'+
+      button('Disarm',{local:'cancel'})+button('Fire now',{...cue('nuclear'),armed:true},'sb-fire')+'</div></div>':
+      button(s.cooling?'Cooling down':'Nuclear Button',{local:'arm'},'sb-nuclear','',lock);
+    return '<div class="sb"><div class="sb-head"><small>Private soundboard</small><small>TV output</small></div>'+live+
+      '<div class="sb-pads">'+radio+'</div>'+
+      '<label class="sb-volume">Effects <output>'+s.fxVolume+'%</output><input aria-label="Effects volume" data-key="fxVolume" type="range" min="0" max="100" step="5" value="'+s.fxVolume+'"></label>'+
+      '<section>'+pick('target','Delegate',s.players.map(p=>p.name),target)+pick('topic','Offence',topics,topic)+
+      '<div class="buttons">'+button('Roast',cue('roast'),'','Roast '+who,!!s.air)+button('Breaking news',cue('news'),'','',!!s.air)+'</div>'+
+      (rival?button('Reopen grudge · '+escName(rival),cue('grudge'),'sb-file','',!!s.air):'')+
+      nuclear+'<p class="sb-note">Two taps for an emergency session. These broadcasts stay out of the Archives.</p></section></div>';
+  }
+  const escName=pair=>pair.map(i=>s.players[i].name).join(' vs ');
+
   function live(){
     const count=s.log.filter(x=>x.status!=='aired').length;
-    const nav='<nav>'+['Scores','Reports','Council'].map(name=>button(name+(name==='Reports'&&count?' · '+count:''),{tab:name}).replace('<button','<button aria-pressed="'+(tab===name)+'"')).join('')+'</nav>';
+    const nav='<nav>'+['Scores','Reports','Council','Soundboard'].map(name=>button(name+(name==='Reports'&&count?' · '+count:''),{tab:name}).replace('<button','<button aria-pressed="'+(tab===name)+'"')).join('')+'</nav>';
     const top=(s.air?'<small>On air · '+esc(s.broadcast)+'</small>':'')+'<div class="buttons">'+
       button(s.quiet?'Resume interruptions':'Pause interruptions',{op:'quiet',before:s.quiet},s.quiet?'primary':'')+
       (s.air?button('Stop broadcast',{op:'stop',before:s.air},'danger'):button('Table update',{op:'aside'}))+'</div>';
+    if(tab==='Soundboard')return nav+board();
     if(tab==='Reports')return nav+top+'<p>Air a report for the table. Confirm it separately to count it in the Archives.</p>'+reports();
     if(tab==='Council')return nav+top+settings();
     return nav+step('round',s.round,'Round','Victory points')+roster()+top+
@@ -80,6 +113,7 @@
         s.phase==='sheet'&&['skip','open'].includes(key)&&(s.winner===''||s.final[+s.winner]<Math.max(...s.final)))).join('')+'</div></section>';
   }
   function render(){
+    if(s.phase!=='live'||s.air||s.cooling)disarm();
     const old=main.innerHTML,phase=main.dataset.phase;
     buttons.length=0;
     const html=s.phase==='live'?live():stage();
@@ -143,6 +177,14 @@
     const b=e.target.closest('[data-id]');
     if(!b||pending||b.disabled)return;
     const c=buttons[b.dataset.id];
+    if(c.local==='arm'){
+      disarm();armUntil=Date.now()+8000;
+      armTimeout=setTimeout(()=>{disarm();if(!dead)render()},8000);
+      render();return;
+    }
+    const armed=armUntil>Date.now();
+    disarm();
+    if(c.local==='cancel'||(c.mode==='nuclear'&&!armed)){render();return}
     if(c.tab){tab=c.tab;render();window.scrollTo(0,0);return}
     if(c.op==='stage'){
       const prompts={open:'End reporting and open phone voting?',skip:'End reporting and skip voting?',seal:'Close voting now? Anyone missing will lose their vote.',
@@ -152,18 +194,24 @@
       if(['open','skip'].includes(c.key))c.review=JSON.stringify([s.final,s.winner,s.betrayal,s.disaster]);
     }
     if(c.op==='air'&&s.ai&&s.log.find(x=>x.i===c.i)?.note&&!confirm('Send this statement to the Council service and air the response?'))return;
+    if(c.op==='cue'||c.op==='pad')render();
     sync(c);
   };
   main.oninput=e=>{if(e.target.type==='range')e.target.previousElementSibling.textContent=e.target.value+'%'};
   main.onchange=e=>{
     const key=e.target.dataset.key;
     if(!key||pending)return;
+    disarm();
+    if(key==='target'||key==='topic'){
+      if(key==='target')target=+e.target.value;else topic=+e.target.value;
+      e.target.blur();render();return;
+    }
     const field=s.phase==='sheet',value=field?e.target.value:+e.target.value;
     e.target.blur();last='';
     sync({op:field?'field':key.endsWith('Volume')?key:'setting',key,value,before:s[key]});
   };
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)clearTimeout(timer);
+    if(document.hidden){clearTimeout(timer);disarm()}
     else if(!dead){main.inert=true;sync()}
   });
   sync();

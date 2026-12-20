@@ -29,6 +29,10 @@ window.LiveCouncil=(()=>{
       ticks:past?.ticks||[],review:false,pace:30,quiet:false,ai:past?.ai!==false,asides:0});
   }
   function open(g,resume=false){
+    g.adaptive??=true;g.bulletins??=true;g.fxVolume??=55;
+    const director=window.CouncilDirector?.open(g);
+    const signal=window.CouncilSignal?.open(g,director);
+    let fxReady=0,nuclearReady=0;
     const dialog=document.createElement('dialog');dialog.id='liveCouncil';dialog.setAttribute('aria-label','Live Council');
     live=dialog;document.body.append(dialog);
     const get=s=>dialog.querySelector(s);
@@ -103,6 +107,7 @@ window.LiveCouncil=(()=>{
       feed();
     }
     function stopAir(){
+      signal?.release();
       if(!air)return;
       clearTimeout(airTimer);air.audio?.abort();air=null;councilStopVoice();overlay.hidden=true;
       get('.lc-shell').inert=false;controls();
@@ -147,13 +152,14 @@ window.LiveCouncil=(()=>{
       panel.querySelectorAll('[data-verify]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.verify];e.confirmed=!e.confirmed;persist();log()});
       panel.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.dismiss];e.status='dismissed';e.note='';persist();controls();if(single)popup.close();else log()});
     }
-    async function announce(e){
+    async function announce(e,cue=null){
       if(air||!isOpen())return;
       const tick=Date.now(),c=e?I.classify(e,g):null;
-      const mood=I.mood((tick-g.started)/60000,g.log.filter(x=>x.status==='aired').length,e?.kind);
-      const turn=air={id:tick};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
-      let line=e?c.line:I.aside(g,tick);
-      if(!e)g.lastAside=line;
+      const special=cue||director?.incident(e);
+      const mood=special?.mood||I.mood((tick-g.started)/60000,g.log.filter(x=>x.status==='aired').length,e?.kind);
+      const turn=air={id:tick,style:special?.style};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
+      let line=cue?.line||(e?c.line:I.aside(g,tick));
+      if(!e&&!cue)g.lastAside=line;
       if(e&&g.ai){
         turn.writing=e;controls();
         const {player,other}=c;
@@ -172,10 +178,14 @@ window.LiveCouncil=(()=>{
         if(!['queued','pending'].includes(e.status)){air=null;controls();return}
         Object.assign(e,{line,award:c.award,status:'aired',airedAt:Date.now()});persist();controls();
       }
+      // Historical evidence is local. Never attach it to the report or the joke-writing request.
+      if(special?.prefix)line=special.prefix+line;
+      overlay.dataset.alert=special?.style||'';
       overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
+      if(special?.sound)signal?.sound(special.sound);
       CouncilLens.set(overlay.querySelector('.council-lens'),mood);
-      overlay.querySelector('small').textContent=e?'Reported incident · Case '+pad(e.number):'Unsolicited analysis';
-      overlay.querySelector('h2').textContent=e?c.claim:'A point of order';
+      overlay.querySelector('small').textContent=e?(special?.tag||'Reported incident')+' · Case '+pad(e.number):cue?.tag||'Unsolicited analysis';
+      overlay.querySelector('h2').textContent=e?c.claim:cue?.title||'A point of order';
       overlay.querySelector('p').textContent=line;
       const badge=overlay.querySelector('b'),award=c?.award;
       badge.classList.remove('lc-awarded');
@@ -187,6 +197,7 @@ window.LiveCouncil=(()=>{
       };
       const reveal=()=>{if(award&&air===turn)badge.classList.add('lc-awarded')};
       const silent=()=>{reveal();schedule(Math.max(8000,line.split(/\s+/).length*400))};
+      turn.mute=silent;
       if(!councilVoiceEnabled){silent();return}
       const speech=award?'Achievement unlocked! '+award.replace(/([^.?!])$/,'$1.'):'';
       let prepared;
@@ -208,10 +219,22 @@ window.LiveCouncil=(()=>{
         });
       };
       schedule(42000,()=>{councilStopVoice();reveal();schedule(3400)});
-      councilSpeak(line,'pick',afterRoast,prepare,silent,null,'',mood);
+      const lead=special?.style==='nuclear'?1460:special?.sound?560:0;
+      const start=()=>councilSpeak(line,'pick',afterRoast,prepare,silent,null,'',mood);
+      if(!lead)start();
+      else{
+        turn.audio=new AbortController();
+        const speechBytes=councilFetchSpeechBytes(line,'pick',turn.audio.signal,'',mood).catch(()=>null);
+        await new Promise(resolve=>setTimeout(resolve,lead));
+        const bytes=await speechBytes;
+        if(air!==turn||turn.audio.signal.aborted)return;
+        if(!bytes||!councilVoiceEnabled)return silent();
+        councilSpeak(line,'pick',afterRoast,prepare,silent,Promise.resolve(bytes),'',mood);
+      }
     }
     function clock(){
       const now=Date.now();
+      if(!finale&&!closing)signal?.update(!!air||popup.open);
       get('.lc-clock strong').textContent=I.elapsed(now-g.started);
       if(!air&&!popup.open&&!g.quiet&&now<=nextAir+1000)feed();
       CouncilLens.set(get('.lc-feed .council-lens'),I.mood((now-g.started)/60000,g.log.length));
@@ -264,7 +287,7 @@ window.LiveCouncil=(()=>{
     }
     function conclude(){
       if(finale)return;
-      finale=true;stopAir();if(g.form)clearTimeout(pollTimer);
+      finale=true;stopAir();signal?.close();if(g.form)clearTimeout(pollTimer);
       GalacticReckoning.open(g,{request,persist,intake,back(s){
         if(!s){finale=false;controls();poll();return}
         closed=true;exit();
@@ -288,6 +311,7 @@ window.LiveCouncil=(()=>{
       exit();
     }
     function exit(){
+      signal?.close();
       remote?.stop();
       closing=true;clearInterval(timer);clearTimeout(pollTimer);stopAir();archive(g);
       try{sessionStorage.removeItem(key)}catch{}
@@ -315,12 +339,31 @@ window.LiveCouncil=(()=>{
       g.round=Math.max(1,Math.min(99,g.round+Number(b.dataset.stepRound)));scores();persist();
     });
     const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,reviewAll,controls,
+      mute:()=>{if(air?.mute){air.audio?.abort();air.mute()}},
       online:()=>online&&!closed&&!closing,
       live:()=>({quiet:g.quiet,review:g.review,ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
+        adaptive:g.adaptive,bulletins:g.bulletins,fxVolume:g.fxVolume,level:director?.level(),
+        grudges:director?.grudges().map(({a,b})=>[a,b]),cooling:Date.now()<nuclearReady,
+        alert:air?.style,
         broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
       run(c){
         if(!isOpen()||closing||finale||popup.open)return false;
         if(c.op==='stop'&&air&&air.id===c.before){stopAir();return true}
+        if(c.op==='pad'&&!air&&signal?.valid(c.key)&&Date.now()>=fxReady&&g.fxVolume){
+          fxReady=Date.now()+650;signal.sound(c.key);return true;
+        }
+        if(c.op==='cue'&&!air&&director){
+          const cue=director.cue(c);
+          if(!cue)return false;
+          if(c.mode==='nuclear'){
+            if(Date.now()<nuclearReady||c.armed!==true)return false;
+            nuclearReady=Date.now()+30000;
+          }
+          announce(null,cue);return true;
+        }
+        if(c.op==='fxVolume'&&c.before===g.fxVolume&&Number.isInteger(c.value)&&c.value>=0&&c.value<=100){
+          g.fxVolume=c.value;if(!g.fxVolume)signal?.stopFx();cache(g);return true;
+        }
         if(c.op==='aside'&&!air){announce(null);return true}
         if(c.op==='quiet'&&g.quiet===c.before){get('#lc-quiet').click();return true}
         if(c.op==='step'&&[-1,1].includes(c.delta)){
@@ -330,10 +373,11 @@ window.LiveCouncil=(()=>{
           else return false;
           return true;
         }
-        if(c.op==='setting'&&['review','ai','pace','asides'].includes(c.key)&&g[c.key]===c.before){
+        if(c.op==='setting'&&['review','ai','pace','asides','adaptive','bulletins'].includes(c.key)&&g[c.key]===c.before){
           if(c.key==='pace'&&[15,30,60,120].includes(c.value))g.pace=c.value;
           else if(c.key==='asides'&&[0,15,30,60].includes(c.value)){g.asides=c.value;nextAside=Date.now()+g.asides*60000}
           else if(c.key==='ai')g.ai=!g.ai;
+          else if(c.key==='adaptive'||c.key==='bulletins')g[c.key]=!g[c.key];
           else if(c.key==='review'){reviewAll(!g.review);return true}
           else return false;
           persist();controls();return true;

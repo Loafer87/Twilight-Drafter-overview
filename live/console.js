@@ -49,7 +49,7 @@ window.CouncilConsole=(()=>{
     else control(c.key).click();
     return true;
   }
-  function attach({g,button,popup,panel,panelFor,live,run,online,reviewAll,controls}){
+  function attach({g,button,popup,panel,panelFor,live,run,online,reviewAll,controls,mute}){
     const L=CouncilLink;
     let current=null;
     const inPanel=()=>popup.open&&popup.dataset.name==='pair';
@@ -90,7 +90,10 @@ window.CouncilConsole=(()=>{
       if(!c||s.phase==='blocked'||s.phase!==c.phase)return false;
       if(s.phase!=='live')return act(c,s,theatre().control,g);
       if(['voice','music'].includes(c.op)&&s[c.op]===c.before){
-        get('#'+c.op+'Btn').click();return true;
+        if(c.op==='music'&&s.alert==='nuclear')return false;
+        get('#'+c.op+'Btn').click();
+        if(c.op==='voice'&&!councilVoiceEnabled)mute();
+        return true;
       }
       if(['voiceVolume','musicVolume'].includes(c.op)&&s[c.op]===c.before){
         const b=get('#'+c.op);
@@ -133,6 +136,7 @@ window.CouncilConsole=(()=>{
           review.checked=g.review;
           panel.querySelector('#host-no').onclick=()=>stop();
           panel.querySelector('#host-yes').onclick=async e=>{
+            try{ensureAudio()}catch{}
             e.target.disabled=true;
             try{
               await h.link.call('approve',{pin:h.pin});
