@@ -9,7 +9,7 @@ window.LiveCouncil=(()=>{
     const store=councilLoadStore(),s=store.sessions.find(s=>s.id===g.session);
     if(!s)return;
     const {roster,vp,round,started,log}=g;
-    s.live={roster,vp,round,started,log:log.filter(e=>e.status!=='dismissed')};
+    s.live={roster,vp,round,started,honours:g.honours,turnout:g.finish?.turnout,log:log.filter(e=>e.status!=='dismissed')};
     councilSaveStore(store);
   }
   async function post(url,body){
@@ -32,7 +32,7 @@ window.LiveCouncil=(()=>{
     const dialog=document.createElement('dialog');dialog.id='liveCouncil';dialog.setAttribute('aria-label','Live Council');
     live=dialog;document.body.append(dialog);
     const get=s=>dialog.querySelector(s);
-    let timer,pollTimer,airTimer,waiting=false,air=null,closing=false,closed=false,online=false,nextAir=0,nextAside=0;
+    let finale=false,timer,pollTimer,airTimer,waiting=false,air=null,closing=false,closed=false,online=false,nextAir=0,nextAside=0;
     const pad=n=>String(n).padStart(2,'0');
     const persist=()=>{cache(g);archive(g)};
     const who=g.room.slice(-5).toUpperCase();
@@ -66,7 +66,7 @@ window.LiveCouncil=(()=>{
       <div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>
       <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small></small><p></p></div><button class="lc-hot" id="lc-review-now" hidden>Review report ›</button></div>
       <footer><div><button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
-      <div><button id="lc-tv">TV mode</button><button id="lc-end">End live session</button></div></footer>
+      <div><button id="lc-tv">TV mode</button><button id="lc-end">Exit table</button><button class="lc-hot" id="lc-finish">Conclude game ›</button></div></footer>
     </div>
     <section class="lc-override" hidden aria-live="assertive">
       <small></small><div class="council-lens incident-orb"></div><h2></h2><p></p><b></b><button>Dismiss ›</button>
@@ -210,7 +210,7 @@ window.LiveCouncil=(()=>{
       get('.lc-clock strong').textContent=I.elapsed(now-g.started);
       if(!air&&!popup.open&&!g.quiet&&now<=nextAir+1000)feed();
       CouncilLens.set(get('.lc-feed .council-lens'),I.mood((now-g.started)/60000,g.log.length));
-      if(g.quiet||air||popup.open||closing||document.hidden||now<nextAir)return;
+      if(finale||g.quiet||air||popup.open||closing||document.hidden||now<nextAir)return;
       const queued=g.log.find(e=>e.status==='queued');
       if(queued)announce(queued);else if(g.asides&&now>=nextAside)announce(null);
     }
@@ -237,11 +237,11 @@ window.LiveCouncil=(()=>{
       get('#lc-expiry').textContent='Closes at '+new Date(g.expires).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
     }
     async function poll(){
-      if(waiting||closed||closing||!isOpen())return;
+      if((finale&&g.form)||waiting||closed||closing||!isOpen())return;
       waiting=true;clearTimeout(pollTimer);
       try{
         const data=await request(g.form?'read':'create');
-        if(!isOpen()||closing)return;
+        if(!isOpen()||closing||g.finish)return;
         if(!g.form){g.form=data.form;g.expires=data.expires;connectLink();cache(g)}
         intake(data);channel('Phone reporting open',true);
       }catch(err){
@@ -251,9 +251,19 @@ window.LiveCouncil=(()=>{
         }else channel('Reconnecting…');
       }finally{
         waiting=false;
-        if(isOpen()&&!closed&&!closing)pollTimer=setTimeout(poll,online?4200:10500);
+        if(isOpen()&&!closed&&!closing&&(!finale||!g.form))pollTimer=setTimeout(poll,online?4200:10500);
       }
     }
+    function conclude(){
+      if(finale)return;
+      finale=true;stopAir();if(g.form)clearTimeout(pollTimer);
+      GalacticReckoning.open(g,{request,persist,intake,back(s){
+        if(!s){finale=false;controls();poll();return}
+        closed=true;exit();
+        if(!resume&&CouncilChamber.active())CouncilChamber.refresh(s,true);
+      }});
+    }
+    get('#lc-finish').onclick=conclude;
     async function finish(){
       if(closing)return;
       closing=true;stopAir();clearTimeout(pollTimer);
@@ -297,12 +307,13 @@ window.LiveCouncil=(()=>{
     });
     nextAside=Date.now()+g.asides*60000;
     dialog.showModal();scores();controls();persist();if(g.form)connectLink();
+    if(g.finish)conclude();
     clock();timer=setInterval(clock,1000);poll();
   }
   const resume=$('#lc-resume');
   try{
     const g=JSON.parse(sessionStorage.getItem(key));
-    if(g?.room&&(!g.expires||Date.parse(g.expires)>Date.now())){
+    if(g?.room&&(g.finish||!g.expires||Date.parse(g.expires)>Date.now())){
       resume.hidden=false;resume.onclick=()=>{if(!live)open(g,true)};
     }
   }catch{}

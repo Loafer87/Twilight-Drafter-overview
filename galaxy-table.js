@@ -137,5 +137,8 @@ window.GalaxyTable=(()=>{
   $('#gx-picks').onclick=()=>enter();
   if($('#cc-demo'))$('#cc-demo').onclick=()=>enter(true);
   if($('#lc-demo'))$('#lc-demo').onclick=()=>{enter(true);$('#cc-live')?.click()};
+  if($('#rk-demo'))$('#rk-demo').onclick=()=>{
+    $('#lc-demo').click();$('#lc-finish')?.click();$('#rk-sample')?.click();
+  };
   return {draw,highlight,exit};
 })();

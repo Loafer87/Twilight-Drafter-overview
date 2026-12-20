@@ -70,7 +70,7 @@ window.CouncilChamber=(()=>{
     if(trial){GalaxyTable.exit();$('#cc-demo').focus({preventScroll:true})}
     else{setSeed(newSeed());resetSetup()}
   }
-  function refresh(s){
+  function refresh(s,silent=false){
     if(!current)return;
     stop();current.session=s;current.previewOpening=false;
     current.line=F.recap(s)||current.summary;
@@ -80,7 +80,7 @@ window.CouncilChamber=(()=>{
       if(current.rows.some(r=>r.holder))current.holder=s.winnerName;
     }else current.holder=councilBananaHolder()?.displayName;
     draw();
-    if(councilVoiceEnabled&&$('#setupView').classList.contains('active'))play();
+    if(!silent&&councilVoiceEnabled&&$('#setupView').classList.contains('active'))play();
   }
   function portrait(r,i,s,holder){
     const f=r.f,tint=GalaxyProfiles.of(f).tint,winner=s.status==='complete'&&s.winnerId===r.id;

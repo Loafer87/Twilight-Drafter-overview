@@ -36,6 +36,12 @@ button:disabled{opacity:.52;cursor:auto}
 #receipt{margin-top:27px;border-top:2px solid #7bebe4;padding-top:20px}
 #receipt small{color:#86e3e4}
 #again{margin-top:15px}
+#voting{border-top:1px solid #eacd8e66;padding-top:12px}
+#voting select{background:#12162a;color:#fff}
+#voting label{letter-spacing:.07em;font-size:12px}
+#deadline{float:right;font-size:20px;color:#ffe4a2;font-variant-numeric:tabular-nums}
+#verror{color:#ffa78b}
+#voting .primary{margin:16px 0 5px}
 #about{margin-bottom:6px;font-size:12px}
 [hidden]{display:none!important}
 </style>
@@ -55,12 +61,91 @@ button:disabled{opacity:.52;cursor:auto}
 </form>
 <section id="receipt" hidden aria-live="polite"><small>Transmission received</small><h2 id="case"></h2><p id="summary"></p><p>The Council has your report. The host controls what airs.</p><button id="again" class="primary">Report another incident</button></section>
 <button id="retry" hidden>Reconnect to the table</button>
+<section id="voting" hidden>
+<strong id="deadline"></strong><small>The Galactic Reckoning</small>
+<h2 id="vtitle">Secret ballot</h2>
+<div id="paper">
+<p>One ballot per seat. Choose your own name honestly. The host sees totals only. Skip any category.</p>
+<label for="voter">Your seat</label><select id="voter"></select>
+<div id="questions"></div>
+<button id="cast" class="primary" disabled>Seal my ballot</button>
+</div>
+<p role="status" id="vmessage"></p><p role="alert" id="verror"></p>
+</section>
 </main>
 <script>
 const $=s=>document.querySelector(s), form=$('form');
 const room=location.hash.slice(1);
 const types=['Betrayal','Fleet disaster','Extortion','Mecatol taken','Terrible decision','Taking forever','Banana in danger','Emergency ruling'];
 let roster=[],seat=-1,kind=-1,busy=false,pending=null;
+const prompts=['Who was the biggest asshole?','Who made the best play?','Who made the worst decision?','Who would you never trust again?','Who was the most entertaining?'];
+let receipt=crypto.randomUUID(),watcher,until=0,locked=false,cast=false,writing=false,checking=false;
+try{
+ const key='council-ballot-'+room;
+ receipt=localStorage.getItem(key)||receipt;localStorage.setItem(key,receipt);
+}catch{}
+function tick(){
+ const sec=Math.max(0,Math.ceil((until-Date.now())/1000));
+ $('#deadline').textContent=locked||cast?'':sec+'s';
+ $('#cast').disabled=writing||!sec||!$('#voter').value||locked||cast;
+ $('#voter').disabled=writing;
+ $('#paper').hidden=cast||locked;
+ $('#vtitle').textContent=cast?'Ballot received':locked?'Voting closed':'Secret ballot';
+ $('#vmessage').textContent=cast?'Your vote is sealed. Watch the TV for the awards.':locked?'The Council is tallying the votes. Watch the TV.':!sec?'Time is up. The host can add 30 seconds.':'';
+}
+function ballot(out){
+ if(!out.ballot)return;
+ if($('#voting').hidden){
+  form.hidden=true;$('#receipt').hidden=true;$('#voting').hidden=false;
+  $('h1').textContent='Table vote';
+  const voter=$('#voter');voter.add(new Option('Choose your name',''));
+  roster.forEach((p,i)=>voter.add(new Option(p.name+' · '+p.faction,String(i))));
+  voter.onchange=()=>{
+    $('#questions').replaceChildren();$('#verror').textContent='';
+    if(voter.value!=='')prompts.forEach((q,k)=>{
+      const label=document.createElement('label'),s=document.createElement('select');
+      s.id=label.htmlFor='question-'+k;label.textContent=(k+1)+' · '+q;
+      s.add(new Option('Abstain',''));
+      roster.forEach((p,i)=>{if(i!==Number(voter.value))s.add(new Option(p.name,String(i)))});
+      $('#questions').append(label,s);
+    });
+    tick();
+  };
+  window.scrollTo(0,0);setInterval(tick,500);
+ }
+ locked=out.ballot.locked;cast=cast||out.accepted;
+ until=Date.now()+out.ballot.remaining*1000;tick();
+ if(locked||cast){clearInterval(watcher);$('#questions').replaceChildren();$('#voter').selectedIndex=0}
+}
+async function watch(){
+ if(document.hidden||checking||busy||writing||locked||cast||!roster.length)return;
+ checking=true;
+ try{
+  const out=await api('join',{id:receipt});
+  if(!writing&&!cast){ballot(out);connected()}
+ }catch(e){
+  if(e.message==='closed'){
+    clearInterval(watcher);$('#receipt').hidden=true;$('#voting').hidden=true;fail(e);
+  }else status('Reconnecting to the Council…');
+ }finally{checking=false}
+}
+function connected(){
+ status((practice?'Rehearsal · ':'')+'Connected · '+roster.length+' delegates · '+room.slice(-5).toUpperCase())
+}
+let practice=false;
+$('#cast').onclick=async()=>{
+ if(writing||cast||locked||!$('#voter').value)return;
+ const fields=[...$('#questions').querySelectorAll('select')];
+ const votes=fields.map(s=>s.value===''?null:Number(s.value));
+ if(!votes.some(v=>v!==null)&&!confirm('Abstain from all five categories?'))return;
+ writing=true;tick();fields.forEach(s=>s.disabled=true);$('#verror').textContent='';
+ try{
+  const out=await api('vote',{seat:Number($('#voter').value),votes,id:receipt});
+  ballot(out);window.scrollTo(0,0);
+ }catch(e){
+  $('#verror').textContent=({taken:'That seat already voted. Check your name.',ended:'Voting ended. Check with the host.',closed:'This room is closed.',duplicate:'This device already voted.'})[e.message]||'No confirmation. Try again with the same seat.';
+ }finally{writing=false;fields.forEach(s=>s.disabled=false);tick()}
+};
 function status(text){$('#status').textContent=text}
 async function api(op,data={}){
  const res=await fetch('https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1',{
@@ -104,8 +189,9 @@ async function connect(){
  $('#retry').hidden=true;
  if(!/^[a-f0-9]{32}$/.test(room)){status('Scan the QR code in Live Council to join a table.');return}
  try{
-  const out=await api('join');roster=out.roster;
-  status((out.practice?'Rehearsal · ':'')+'Connected · '+roster.length+' delegates · '+room.slice(-5).toUpperCase());build();
+  const out=await api('join',{id:receipt});roster=out.roster;practice=out.practice;
+  connected();build();watcher=setInterval(watch,5500);ballot(out);
+  document.addEventListener('visibilitychange',watch);
  }catch(e){fail(e)}
 }
 form.onsubmit=async e=>{
@@ -120,7 +206,7 @@ form.onsubmit=async e=>{
   $('#case').textContent='Case '+String(number).padStart(3,'0')+' filed';
   $('#summary').textContent=roster[seat].name+' · '+types[kind]+(other!==null?' · '+roster[other].name:'');
   window.scrollTo(0,0);
- }catch(e){fail(e)}finally{busy=false;update()}
+ }catch(e){fail(e)}finally{busy=false;update();watch()}
 };
 $('#retry').onclick=connect;$('#again').onclick=()=>{build();window.scrollTo(0,0)};connect();
 </script>

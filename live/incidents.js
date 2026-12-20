@@ -74,6 +74,7 @@ window.CouncilIncidents=(()=>{
     const filed=log.filter(e=>e.status!=='dismissed');
     return `<details class="cc-archive"><summary>Live Council · Round ${round} · ${filed.length} reports</summary>
       <p>${roster.map((p,i)=>esc(p.name)+' '+vp[i]+' VP').join(' · ')}</p>
+      ${s.live.honours?.length?'<p><b>Galactic Reckoning · '+s.live.turnout+' ballots</b></p>'+s.live.honours.map(a=>'<p>'+esc(a.title)+' · '+esc(a.seats.map(i=>roster[i].name).join(' & '))+'</p>').join(''):''}
       ${filed.map(e=>`<p><b>R${e.round} · ${esc(classify(e,s.live).claim)}</b> · ${e.status==='aired'?'Aired':'Unreviewed'}${e.award?' · '+esc(e.award):''}
         ${e.note?'<br>Report · '+esc(e.note):''}${e.line?'<br>'+esc(e.line):''}</p>`).join('')}</details>`;
   }

@@ -15,7 +15,7 @@ Deno.serve(async req=>{
     const input=JSON.parse(text),{op,room,host,after=0,roster,practice,kind,seat,other,note,id}=input;
     if(typeof room!=='string'||!/^[0-9a-f]{32}$/.test(room))return invalid();
     const payload:Record<string,unknown>={op,room};
-    if(['create','read','close'].includes(op)){
+    if(['create','read','close','openVote','extend','seal'].includes(op)){
       if(typeof host!=='string'||!/^[0-9a-f]{64}$/.test(host)||!Number.isInteger(after)||after<0||after>300)return invalid();
       Object.assign(payload,{host,after});
       if(op==='create'){
@@ -29,12 +29,19 @@ Deno.serve(async req=>{
       if(!index(kind)||!index(seat)||!(other===null||kind===0&&index(other)&&other!==seat)
         ||typeof note!=='string'||note.length>140||typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))return invalid();
       Object.assign(payload,{kind,seat,other,note:clean(note),id});
-    }else if(op!=='join')return invalid();
+    }else if(op==='vote'||op==='join'){
+      if(id!==undefined){if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return invalid();payload.id=id}
+      if(op==='vote'){
+        const votes=input.votes;
+        if(!id||!index(seat)||!Array.isArray(votes)||votes.length!==5||votes.some(v=>v!==null&&(!index(v)||v===seat)))return invalid();
+        Object.assign(payload,{seat,votes});
+      }
+    }else return invalid();
     const key=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if(!key)throw Error();
     const auth:Record<string,string>={apikey:key,'Content-Type':'application/json'};
     if(!key.startsWith('sb_secret_'))auth.Authorization='Bearer '+key;
-    const response=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/rpc/council_live_preview_v1',
+    const response=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/rpc/council_live_preview_v2',
       {method:'POST',headers:auth,body:JSON.stringify({payload}),signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw Error();
     const data=await response.json();
