@@ -1,8 +1,12 @@
 // The drafting table uses still frames from the same renderer as the reveal.
 window.GalaxyTable=(()=>{
   const esc=councilUiEsc,pad=n=>String(n).padStart(2,'0');
-  let saved=null;
-  function card(f,i){
+  let saved=null,redraw=null,resizeTimer;
+  window.addEventListener('resize',()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(()=>redraw?.(),175);
+  });
+  function card(f){
     const p=GalaxyProfiles.of(f);
     return `<article class="faction-card gt-choice" style="--ink:${p.tint}" data-faction="${esc(f.name)}">
       <div class="gt-window">
@@ -28,7 +32,7 @@ window.GalaxyTable=(()=>{
       <div class="gt-heading"><small>Pick ${pad(seat+1)} / ${pad(state.players)}${a.speaker?' &nbsp; · &nbsp; Speaker':''}</small>
         <h1>${esc(playerName(a.playerIdx))}<span>Choose your civilization</span></h1></div>
       <div class="gt-options" style="--n:${a.options.length}">${a.options.map(card).join('')}</div>
-      <footer><div><button id="undoBtn" disabled>↶ Collins Mulligan</button>
+      <footer><div><button id="undoBtn" disabled hidden>↶ Collins Mulligan</button>
         <span id="gt-help" aria-live="polite">Select a faction to review your choice.</span></div>
         <button id="confirmBtn" disabled>Lock in faction ›</button></footer>
       </section>`;
@@ -39,18 +43,22 @@ window.GalaxyTable=(()=>{
     const list=[...stage.querySelectorAll('canvas')];
     function paint(i){
       const el=list[i];
-      if(!el?.isConnected)return;
+      if(!el?.isConnected||!el.clientWidth)return;
       try{
         const renderer=GalaxySpace.make(el,true,true);
         try{renderer.set(GalaxyProfiles.of(a.options[i]),[],false)}finally{renderer.close()}
       }catch(error){console.warn('Faction still unavailable',error)}
       if(i+1<list.length)requestAnimationFrame(()=>paint(i+1));
     }
-    requestAnimationFrame(()=>paint(0));
+    redraw=()=>{
+      if(!list[0]?.isConnected){redraw=null;return}
+      if(list[0].clientWidth)requestAnimationFrame(()=>paint(0));
+    };
+    redraw();
   }
   function highlight(name){
     const help=$('#gt-help');
-    if(help)help.textContent=name+' selected. You can switch freely until lock-in.';
+    if(help)help.textContent=name+' selected. Switch freely until lock-in.';
   }
   // A sandbox hand runs through the real pick, penalty and handoff functions.
   // It never starts a session, deals from the real deck, or writes pick history.
@@ -71,12 +79,27 @@ window.GalaxyTable=(()=>{
   }
   function exit(){
     if(!saved)return;
-    CouncilMulligan.clear();
+    CouncilMulligan.clear();redraw=null;
     for(const key of Object.keys(state))if(!(key in saved))delete state[key];
     Object.assign(state,saved);saved=null;councilObserverReset();
     document.body.classList.remove('drafting');
     $('#stageScreen').hidden=true;$('#stageScreen').innerHTML='';
     $('#setupScreen').hidden=false;$('#gx-picks').focus();
+  }
+  // Keep the existing audio sliders available without adding a second toolbar.
+  const tools=document.querySelector('.tools');
+  if(tools){
+    const mixer=document.createElement('button');
+    mixer.type='button';mixer.id='gt-mix';mixer.textContent='Volume';
+    mixer.setAttribute('aria-expanded','false');
+    function toggle(open){
+      tools.classList.toggle('gt-mixing',open);
+      mixer.setAttribute('aria-expanded',String(open));
+    }
+    mixer.onclick=()=>toggle(!tools.classList.contains('gt-mixing'));
+    tools.append(mixer);
+    document.addEventListener('pointerdown',e=>{if(tools.classList.contains("gt-mixing")&&!tools.contains(e.target))toggle(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
   }
   $('#gx-picks').onclick=enter;
   return {draw,highlight,exit};

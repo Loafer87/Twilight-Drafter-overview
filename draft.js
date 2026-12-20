@@ -30,11 +30,12 @@ function renderPick(){
   window.CouncilMulligan?.bind($('#undoBtn'),a);
 }
 function selectFaction(name){const a=state.assignments[state.current];if(!a||!a.options.some(x=>x.name===name))return;state.selected=name;$$('#stageScreen .faction-card').forEach(card=>{const selected=card.dataset.faction===name;card.classList.toggle('selected',selected);card.setAttribute('aria-pressed',selected?'true':'false');card.setAttribute('aria-label',`${card.dataset.faction||'Faction'}${selected?' selected — activate again for full reference':' — activate to select and inspect'}`)});const btn=$('#confirmBtn');if(btn)btn.disabled=false;
-  const appeal=$('#undoBtn');if(appeal)appeal.disabled=false;
+  const appeal=$('#undoBtn');if(appeal){appeal.disabled=false;appeal.hidden=false}
   window.GalaxyTable?.highlight(name);
 }
 function confirmSelection(){
-  if(!state.selected)return;
+  if(!state.selected||window.__councilMulliganPauseImpatience)return;
+  document.querySelector('.gx-confirm[open]')?.close?.();
   const a=state.assignments[state.current],f=a.options.find(x=>x.name===state.selected);
   if(!f||a.chosen)return;
   const trial=state.rehearsing;

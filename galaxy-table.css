@@ -94,3 +94,33 @@ body:has(#setupView.active .gx-table) :is(.voice-volume-control,.music-volume-co
   #galaxy [data-appeal]{max-width:70vw}
 }
 
+.gt-window canvas{object-fit:contain}
+.gt-lineup{scrollbar-width:none}
+body:has(#gt-exit) #shareBtn{display:none}
+@media(min-width:761px){
+  .gx-table footer{position:sticky;bottom:0;z-index:4;background:linear-gradient(#040410d9,#050512);padding:1.5vh 0}
+  .gx-table{padding-bottom:1vh}
+}
+@media(min-width:761px) and (max-height:850px){
+  .gx-table{gap:1.5vh}
+  .gt-window{height:clamp(125px,min(24vh,16vw),204px)}
+  .gt-caption{padding:clamp(12px,1.8vh,17px)}
+  .gt-caption h2{font-size:clamp(19px,min(2.04vw,3.36vh),31px)}
+  .gt-caption b{padding-top:.3em}
+}
+@media(max-width:760px){
+  .gx-table footer:has(#undoBtn[hidden]) #confirmBtn{grid-column:1/-1}
+  .gt-lineup{gap:9px}
+  .gt-lineup>div{min-width:100px}
+  .gt-options{gap:8px}
+  .gx-table{gap:1.6vh}
+}
+#gt-mix{display:none}
+body:has(#setupView.active .gx-table) #gt-mix{display:block;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+body:has(#setupView.active .gx-table) .tools{position:relative}
+body:has(#setupView.active .gx-table) .gt-mixing :is(.voice-volume-control,.music-volume-control){
+  position:absolute;left:50%;transform:translateX(-50%);top:100%;width:min(82vw,275px);height:46px;display:flex;
+  justify-content:space-between;border-radius:4px;background:#090918;color:#ffeac3;opacity:1
+}
+body:has(#setupView.active .gx-table) .gt-mixing .voice-volume-control{top:calc(100% + 46px)}
+body:has(#setupView.active .gx-table) .gt-mixing input{width:60%}

@@ -117,7 +117,12 @@
   function closeMulliganRuling(){
     const el=document.querySelector('#mulliganRuling');el?.classList.remove('open');
     window.CouncilGalaxy?.fade();councilStopVoice();
-    if(el?.dataset.practice!=='true')resumeImpatienceAfterMulligan();
+    if(el?.dataset.practice!=='true'&&window.__councilMulliganPauseImpatience){
+      window.__councilMulliganPauseImpatience=false;
+      $('#stageScreen').inert=false;
+      councilObserverState().turn=null;
+      renderPick();
+    }
   }
   function ensureMulliganRulingUi(){
     if(!document.querySelector('#councilMulliganRulingStyle')){
@@ -169,7 +174,7 @@
     el.querySelector('.mulligan-ruling-code').textContent=practice?'Rehearsal  ·  Case CM-01':'Council tribunal  ·  Case CM-01';
     el.querySelector('.gx-evidence').textContent=target.faction;
     window.CouncilGalaxy?.tribunal(false);
-    if(text)text.textContent=copy.body;if(list)list.innerHTML=copy.bits.map(x=>`<div>${x}</div>`).join('');
+    if(text)text.textContent=copy.body;if(list)list.innerHTML=copy.bits.map(x=>`<div>${councilUiEsc(x)}</div>`).join('');
     el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),100);
     const mood=!practice&&councilPressure()>=4?'unstable':'irritated';
     window.CouncilLens.set(el.querySelector('.incident-orb'),mood);
@@ -198,6 +203,7 @@
       el=document.createElement('div');el.id='mulliganAssassination';el.className='mulligan-assassination';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');el.innerHTML=`<div class="mulligan-assassination-card"><div class="council-lens incident-orb" data-mood="unstable" role="img" aria-label="Council unstable"></div><div class="mulligan-assassination-code">COUNCIL ERROR // CM-02</div><div class="mulligan-assassination-title">Second Mulligan Detected</div><div class="mulligan-assassination-text" id="mulliganAssassinationText"></div><div class="mulligan-assassination-kill" id="mulliganAssassinationKill"></div><button type="button">Continue as Next of Kin →</button></div>`;document.body.appendChild(el);
       el.querySelector('button').onclick=()=>{
         el.classList.remove('open');window.CouncilGalaxy?.fade();councilStopVoice();
+        $('#stageScreen').inert=false;
         if(afterDenial){const done=afterDenial;afterDenial=null;window.__councilMulliganPauseImpatience=false;done()}
         else resumeImpatienceAfterMulligan();
       };
@@ -243,7 +249,7 @@
         pauseImpatienceForMulligan();
         const resume=leave?.(denied);
         if(denied&&locked)afterDenial=resume;
-        if(denied){assassinateSecondMulligan(target);return}
+        if(denied){$('#stageScreen').inert=true;assassinateSecondMulligan(target);return}
         if(locked){
           state.picks.pop();
           // Keep any deferred player's hand reserved when order penalties stack.
@@ -255,7 +261,7 @@
         mulliganUsedByPlayer.add(key);
         applyMulliganPenalties(target);
         state.selected=null;
-        renderPick();
+        $('#stageScreen').inert=true;
         showMulliganRuling(target,mulliganPenaltyByPlayer.get(key));
       };
       if(locked){perform();return}
@@ -267,7 +273,9 @@
       box.querySelector('h2').textContent=owner+' · '+f.name;
       box.querySelector('p').textContent=mulliganUsedByPlayer.has(key)
         ?'You already used your Mulligan. A second appeal triggers Council protocol.'
-        :'You can switch cards for free. Calling a Mulligan spends your one appeal. House rules include '+mulliganRuleSummary()+'.';
+         :'You can switch cards for free. Calling a Mulligan spends your one appeal.'+
+          (mulliganRules.dropFaction&&a.options.length>1?' You lose this faction.':'')+
+          (mulliganRules.dropOrder&&position<state.players-1?' You move back one place.':'');
       box.querySelector('button').onclick=()=>box.close();
       box.querySelector('button:last-child').onclick=()=>{box.close();perform()};
       box.onclose=()=>box.remove();

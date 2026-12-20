@@ -50,7 +50,7 @@ window.CouncilGalaxy=(()=>{
     dialog.innerHTML=`
       <canvas aria-hidden="true"></canvas><div class="gx-pins"></div>
       <header><b>✦ &nbsp; ${practice?'Faction rehearsal':live?'Council transmission':'Intelligence briefing'}</b>
-      <div>${live?'<button data-appeal>↶ Collins Mulligan</button>':''}<button data-fx></button><button data-exit ${live?'hidden':''}>Exit</button></div></header>
+      <div>${live?'<button data-appeal>↶ Collins Mulligan</button>':''}<button data-fx autofocus></button><button data-exit ${live?'hidden':''}>Exit</button></div></header>
       <section class="gx-info" aria-live="polite"></section>
       <div class="gx-hint">Drag to rotate &nbsp; · &nbsp; Select a star to inspect</div>
       <footer><div class="gx-picker">
@@ -184,6 +184,7 @@ window.CouncilGalaxy=(()=>{
       dialog.close();dialog.remove();open=false;done?.(revoke===true);
     }
     const setLabels=()=>{
+      if(live)get('[data-appeal]').hidden=index!==rows.length-1;
       map.textContent=chart?'Replay reveal':'View galaxy';
       read.hidden=!chart||(!active&&!councilVoiceEnabled)||Boolean(startProgram&&!active);
       if(active&&!active.mode)read.hidden=true;

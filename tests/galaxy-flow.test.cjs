@@ -97,18 +97,21 @@ test('a stale reveal cannot undo the previous player and a provisional appeal be
 });
 for(const drop of [false,true])for(const burn of [false,true]){
   test('locked appeal restores deck and memory, drop='+drop+', burn='+burn,async()=>{
-    const {click,run,lock}=await seating(drop,burn);
+    const {node,click,run,lock}=await seating(drop,burn);
     const owner=run('state.assignments[0].playerIdx'),prior=run('state.assignments[0].options[0].name');
     lock();click('[data-appeal]');
     assert.equal(run('councilLoadStore().events.length'),0);
     assert.equal(run('state.picks.length'),0);
     assert.equal(run('state.current'),0);
+    assert.equal(node('#stageScreen').inert,true);
+    if(drop)assert.equal(run('state.assignments[0].options.length'),0);
     assert.equal(run('state.assignments['+Number(drop)+'].playerIdx'),owner);
     assert.equal(run('state.assignments['+Number(drop)+'].options.length'),burn?2:3);
     assert.equal(run('state.assignments.flatMap(a=>a.options).map(f=>f.name)').includes(prior),!burn);
     assert.equal(run('councilImpatience'),null);
     assert.equal(run('new Set([...state.factionDeck,...state.assignments.flatMap(a=>a.options)]).size'),run('state.factionDeck.length+state.assignments.flatMap(a=>a.options).length'));
     click('button');assert.equal(run('councilImpatience.timers[0]'),30000);
+    assert.equal(node('#stageScreen').inert,false);
     if(drop){
       lock();click('[data-appeal]');
       assert.equal(run('state.assignments[0].playerIdx'),owner);
