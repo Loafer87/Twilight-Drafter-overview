@@ -41,6 +41,22 @@ window.CouncilIncidents=(()=>{
     return rest[Math.floor(Math.random()*rest.length)];
   }
   const pad=n=>String(n).padStart(2,'0');
+  function feed(g,writing,delay){
+    const pending=g.log.find(e=>e.status==='pending');
+    const entry=writing||pending||g.log.find(e=>e.status==='queued')||g.log.findLast(e=>e.status!=='dismissed');
+    if(!entry)return {label:g.quiet?'Council paused':'Monitoring transmissions',claim:'Awaiting the first questionable decision.'};
+    let state='Aired';
+    if(writing)state='Council preparing ruling…';
+    else if(pending)state='Needs host approval';
+    else if(entry.status==='queued')state=g.quiet?'Paused · Resume Council to air':
+      delay>0?'Airs in '+Math.ceil(delay/1000)+'s':'Airing shortly';
+    return {entry,review:!writing&&!!pending,label:'Report '+pad(entry.number)+' · '+state+' · Round '+entry.round,claim:classify(entry,g).claim};
+  }
+  function reviewReason(e){
+    if(e.kind===7)return 'Emergency rulings need host approval.';
+    if(e.note)return 'This report includes a written statement. Check it before airing.';
+    return 'This report was held for host review.';
+  }
   function elapsed(ms){return pad(Math.max(0,Math.floor(ms/3600000)))+':'+pad(Math.max(0,Math.floor(ms/60000)%60))}
   function merge(g,incoming){
     const added=[];
@@ -61,5 +77,5 @@ window.CouncilIncidents=(()=>{
       ${filed.map(e=>`<p><b>R${e.round} · ${esc(classify(e,s.live).claim)}</b> · ${e.status==='aired'?'Aired':'Unreviewed'}${e.award?' · '+esc(e.award):''}
         ${e.note?'<br>Report · '+esc(e.note):''}${e.line?'<br>'+esc(e.line):''}</p>`).join('')}</details>`;
   }
-  return {types,classify,mood,aside,elapsed,merge,summary};
+  return {types,classify,mood,aside,elapsed,merge,summary,feed,reviewReason};
 })();

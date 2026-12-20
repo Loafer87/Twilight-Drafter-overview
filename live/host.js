@@ -64,7 +64,7 @@ window.LiveCouncil=(()=>{
         </aside>
       </div>
       <div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>
-      <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small>Monitoring transmissions</small><p>Awaiting the first questionable decision.</p></div></div>
+      <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small></small><p></p></div><button class="lc-hot" id="lc-review-now" hidden>Review report ›</button></div>
       <footer><div><button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
       <div><button id="lc-tv">TV mode</button><button id="lc-end">End live session</button></div></footer>
     </div>
@@ -84,23 +84,26 @@ window.LiveCouncil=(()=>{
       popup.dataset.name=name;panel.innerHTML=body;
       if(!popup.open)popup.showModal();popup.scrollTop=0;
     }
+    function feed(){
+      const item=I.feed(g,air?.writing,nextAir-Date.now());
+      const label=get('.lc-feed small'),claim=get('.lc-feed p'),review=get('#lc-review-now');
+      if(label.textContent!==item.label)label.textContent=item.label;
+      if(claim.textContent!==item.claim)claim.textContent=item.claim;
+      review.hidden=!item.review;
+      review.onclick=item.review?()=>log(item.entry):null;
+    }
     function controls(){
       const count=g.log.filter(e=>e.status==='pending'||e.status==='queued').length;
       get('#lc-log').textContent='Incident log · '+g.log.length+(count?' ('+count+' waiting)':'');
-      get('#lc-log').classList.toggle('lc-hot',count>0);
+      get('#lc-log').disabled=!!air?.writing;
       get('#lc-quiet').textContent=g.quiet?'Resume Council':'Pause interruptions';
       get('#lc-quiet').setAttribute('aria-pressed',String(g.quiet));
-      const latest=g.log.findLast(e=>e.status!=='dismissed');
-      if(!latest){get('.lc-feed small').textContent='Monitoring transmissions';get('.lc-feed p').textContent='Awaiting the first questionable decision.'}
-      if(latest){
-        get('.lc-feed small').textContent='Report '+pad(latest.number)+' · '+latest.status+' · Round '+latest.round;
-        get('.lc-feed p').textContent=I.classify(latest,g).claim;
-      }
+      feed();
     }
     function stopAir(){
       if(!air)return;
-      clearTimeout(airTimer);air=null;councilStopVoice();overlay.hidden=true;
-      get('.lc-shell').inert=false;
+      clearTimeout(airTimer);air.audio?.abort();air=null;councilStopVoice();overlay.hidden=true;
+      get('.lc-shell').inert=false;controls();
     }
     function settings(){
       panelFor('settings',`<small>Host controls</small><h2>Council behaviour</h2>
@@ -112,25 +115,32 @@ window.LiveCouncil=(()=>{
         <label>Minimum time between interruptions<select id="lc-pace">${[15,30,60,120].map(n=>`<option value="${n}" ${g.pace===n?'selected':''}>${n} seconds</option>`).join('')}</select></label>
         <label>Unsolicited commentary<select id="lc-asides">${[0,15,30,60].map(n=>`<option value="${n}" ${g.asides===n?'selected':''}>${n?'Every '+n+' minutes':'Off'}</option>`).join('')}</select></label>
         <button id="lc-sample">Hear a table update</button>`);
-      get('#lc-review').onchange=e=>{g.review=e.target.checked;if(g.review)g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');persist();controls()};
+      get('#lc-review').onchange=e=>{
+        g.review=e.target.checked;
+        if(g.review){
+          if(air?.writing?.status==='queued')stopAir();
+          g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
+        }
+        persist();controls();
+      };
       get('#lc-ai').onchange=e=>{g.ai=e.target.checked;cache(g)};
       get('#lc-speech').onchange=()=>councilToggleVoice();
       get('#lc-pace').onchange=e=>{g.pace=+e.target.value;cache(g)};
       get('#lc-asides').onchange=e=>{g.asides=+e.target.value;nextAside=Date.now()+g.asides*60000;cache(g)};
       get('#lc-sample').onclick=()=>{popup.close();announce(null)};
     }
-    function log(){
-      panelFor('log',`<small>Case files · ${who}</small><h2>Incident log</h2>
-        <p>Reports are allegations. Only air statements the table is comfortable hearing. Dismissed reports stay out of the saved game.</p>
-        ${g.log.length?[...g.log].reverse().map(e=>{
+    function log(single){
+      panelFor(single?'review':'log',`<small>Case files · ${who}</small><h2>${single?'Review report':'Incident log'}</h2>
+        <p>${single?I.reviewReason(single):'Reports are allegations. Only air statements the table is comfortable hearing. Dismissed reports stay out of the saved game.'}</p>
+        ${g.log.length?(single?[single]:[...g.log].reverse()).map(e=>{
           const i=g.log.indexOf(e),c=I.classify(e,g);
-          return `<article><small>Case ${pad(e.number)} · Round ${e.round} · ${e.status}</small><h3>${esc(c.claim)}</h3>
+          return `<article><small>Case ${pad(e.number)} · Round ${e.round} · ${e.status==='pending'?'Needs host approval':e.status}</small><h3>${esc(c.claim)}</h3>
           ${e.note&&e.status!=='dismissed'?'<p>“'+esc(e.note)+'”</p>':''}
           ${e.line?'<p>'+esc(e.line)+'</p>':''}${e.award?'<b>✦ '+esc(e.award)+'</b>':''}
           ${['pending','queued'].includes(e.status)?`<div><button data-air="${i}">Air report</button> <button data-dismiss="${i}">Dismiss</button></div>`:''}</article>`;
         }).join(''):'<p>No reports yet.</p>'}`);
       panel.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>{popup.close();announce(g.log[+b.dataset.air])});
-      panel.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.dismiss];e.status='dismissed';e.note='';persist();controls();log()});
+      panel.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.dismiss];e.status='dismissed';e.note='';persist();controls();if(single)popup.close();else log()});
     }
     async function announce(e){
       if(air||!isOpen())return;
@@ -140,15 +150,21 @@ window.LiveCouncil=(()=>{
       let line=e?c.line:I.aside(g,tick);
       if(!e)g.lastAside=line;
       if(e&&g.ai){
+        turn.writing=e;controls();
         const {player,other}=c;
         try{
           const data=await post('/api/council-live',{op:'write',kind:e.kind,player:player.name,faction:player.faction,other,mood,statement:e.note});
           if(data.line)line=data.line;
         }catch{}
       }
-      if(!isOpen()||turn!==air||popup.open||closing){if(turn===air)air=null;return}
+      if(!isOpen()||turn!==air||closing)return;
+      if(popup.open){
+        await new Promise(resolve=>popup.addEventListener('close',resolve,{once:true}));
+        if(!isOpen()||turn!==air||closing)return;
+      }
+      delete turn.writing;
       if(e){
-        if(!['queued','pending'].includes(e.status)){air=null;return}
+        if(!['queued','pending'].includes(e.status)){air=null;controls();return}
         Object.assign(e,{line,award:c.award,status:'aired'});persist();controls();
       }
       overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
@@ -156,17 +172,43 @@ window.LiveCouncil=(()=>{
       overlay.querySelector('small').textContent=e?'Reported incident · Case '+pad(e.number):'Unsolicited analysis';
       overlay.querySelector('h2').textContent=e?c.claim:'A point of order';
       overlay.querySelector('p').textContent=line;
-      overlay.querySelector('b').textContent=c?.award?'✦ Achievement · '+c.award:'';
+      const badge=overlay.querySelector('b'),award=c?.award;
+      badge.classList.remove('lc-awarded');
+      badge.textContent=award?'✦ Achievement unlocked · '+award:'';
       overlay.querySelector('button').focus({preventScroll:true});
-      const end=delay=>{if(air===turn){clearTimeout(airTimer);airTimer=setTimeout(stopAir,delay)}};
-      const silent=()=>end(Math.max(8000,line.split(/\s+/).length*400));
-      if(councilVoiceEnabled){
-        end(42000);councilSpeak(line,'pick',()=>end(1800),null,silent,null,'',mood);
-      }else silent();
+      const schedule=(delay,fn=stopAir)=>{
+        if(air!==turn)return;
+        clearTimeout(airTimer);airTimer=setTimeout(()=>{if(air===turn)fn()},delay);
+      };
+      const reveal=()=>{if(award&&air===turn)badge.classList.add('lc-awarded')};
+      const silent=()=>{reveal();schedule(Math.max(8000,line.split(/\s+/).length*400))};
+      if(!councilVoiceEnabled){silent();return}
+      const speech=award?'Achievement unlocked! '+award.replace(/([^.?!])$/,'$1.'):'';
+      let prepared;
+      const prepare=()=>{
+        if(!speech||air!==turn)return;
+        turn.audio=new AbortController();
+        prepared=councilFetchSpeechBytes(speech,'achievement',turn.audio.signal,'achievement-hijack').catch(()=>null);
+      };
+      const afterRoast=()=>{
+        if(!speech){schedule(1800);return}
+        schedule(320,async()=>{
+          const fallback=()=>{reveal();schedule(3400)};
+          schedule(3500,()=>{turn.audio.abort();fallback()});
+          const bytes=await prepared;
+          if(air!==turn)return;
+          if(!bytes||turn.audio.signal.aborted){fallback();return}
+          schedule(14000);
+          councilSpeak(speech,'achievement',()=>schedule(2000),reveal,fallback,Promise.resolve(bytes),'achievement-hijack');
+        });
+      };
+      schedule(42000,()=>{councilStopVoice();reveal();schedule(3400)});
+      councilSpeak(line,'pick',afterRoast,prepare,silent,null,'',mood);
     }
     function clock(){
       const now=Date.now();
       get('.lc-clock strong').textContent=I.elapsed(now-g.started);
+      if(!air&&!popup.open&&!g.quiet&&now<=nextAir+1000)feed();
       CouncilLens.set(get('.lc-feed .council-lens'),I.mood((now-g.started)/60000,g.log.length));
       if(g.quiet||air||popup.open||closing||document.hidden||now<nextAir)return;
       const queued=g.log.find(e=>e.status==='queued');
@@ -243,7 +285,7 @@ window.LiveCouncil=(()=>{
     }
     get('#lc-x').onclick=()=>{if(!closing)popup.close()};popup.oncancel=e=>{if(closing)e.preventDefault()};
     dialog.oncancel=e=>{e.preventDefault();if(air)stopAir();else confirmEnd()};
-    get('#lc-end').onclick=confirmEnd;get('#lc-settings').onclick=settings;get('#lc-log').onclick=log;
+    get('#lc-end').onclick=confirmEnd;get('#lc-settings').onclick=settings;get('#lc-log').onclick=()=>log();
     get('#lc-tv').onclick=toggleFullscreen;get('#lc-retry').onclick=poll;
     get('#lc-quiet').onclick=()=>{g.quiet=!g.quiet;if(g.quiet)stopAir();cache(g);controls()};
     overlay.querySelector('button').onclick=stopAir;

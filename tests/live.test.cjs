@@ -73,3 +73,79 @@ test('a repeated betrayal has a different backup joke',()=>{
  e.status='aired';
  assert.notEqual(I.classify({...entry,number:2},g).line,first);
 });
+test('the oldest unreviewed report stays actionable even after another report airs',()=>{
+ const g=game();
+ const [a,b,c]=I.merge(g,[{...entry,other:null,kind:5,note:'check the stopwatch'},{...entry,number:2,kind:7},{...entry,number:3}]);
+ c.status='aired';
+ const feed=I.feed(g);
+ assert.equal(feed.entry,a);
+ assert.equal(feed.review,true);
+ assert.match(feed.label,/Needs host approval/);
+ assert.doesNotMatch(feed.claim,/stopwatch/);
+ assert.match(I.reviewReason(a),/written statement/);
+ a.status='dismissed';
+ assert.equal(I.feed(g).entry,b);
+ assert.match(I.reviewReason(b),/Emergency/);
+ assert.equal(I.feed(g,b).review,false);
+ assert.match(I.feed(g,b).label,/preparing ruling/);
+ b.status='aired';
+ assert.match(I.feed(g).label,/Aired/);
+});
+test('queued reports show the automatic delay, pause state or imminent airing',()=>{
+ const g=game();
+ I.merge(g,[entry]);
+ assert.equal(I.feed(g,null,3900).review,false);
+ assert.match(I.feed(g,null,3900).label,/Airs in 4s/);
+ g.quiet=true;
+ assert.match(I.feed(g,null,3900).label,/Resume Council/);
+ g.quiet=false;
+ assert.match(I.feed(g,null,0).label,/Airing shortly/);
+});
+async function rehearsal({mute=false,repeat=false,unavailable=false}={}){
+ const elements=new Map(),spoken=[],jobs=new Map(),pending=[];
+ function el(id){
+  if(!elements.has(id))elements.set(id,{dataset:{},classList:{toggle(){},add(){this.visible=true},remove(){this.visible=false}},
+   querySelector:s=>el(id+' '+s),querySelectorAll:()=>[],setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false}});
+  return elements.get(id);
+ }
+ const report={number:1,seat:1,other:null,kind:5,note:'An hour to trade a commodity.'};
+ const g={...game(),practice:true,room:'test',form:'test',host:'test',calls:[],ai:true,pace:30,asides:0,started:Date.now()};
+ if(repeat)g.log.push({...report,status:'aired',number:0});
+ I.merge(g,[report]);
+ const env={console,AbortController,AbortSignal,CouncilIncidents:I,councilEscape:v=>v,
+  CouncilLens:{set(){}},CouncilQR:()=>'',factions:[],toggleFullscreen(){},councilStopVoice(){},
+  document:{createElement:()=>el('root'),body:{append(){}}},$:el,
+  sessionStorage:{getItem:()=>JSON.stringify(g),setItem(){}},setInterval(){},
+  setTimeout(fn,delay){jobs.set(delay,fn);return delay},clearTimeout(id){jobs.delete(id)},
+  fetch:async url=>({ok:true,json:async()=>url==='test'?{reports:[]}:{line:'B, we have been waiting for hours.'}}),
+  councilVoiceEnabled:!mute,councilFetchSpeechBytes:async()=>unavailable?null:new ArrayBuffer(1),
+  councilSpeak(text,mode,end,start){spoken.push({text,mode});start();pending.push(end)}};
+ env.window=env;
+ vm.runInNewContext(load('live/host.js'),env);
+ el('#lc-resume').onclick();
+ const get=s=>el('root '+s);
+ assert.equal(get('#lc-review-now').hidden,false);
+ get('#lc-review-now').onclick();
+ assert.match(get('.lc-popup section').innerHTML,/An hour to trade/);
+ const air={dataset:{air:String(g.log.length-1)}};
+ get('.lc-popup section').querySelectorAll=s=>s==='[data-air]'?[air]:[];
+ get('#lc-x').onclick();get('#lc-review-now').onclick();air.onclick();
+ assert.match(get('.lc-feed small').textContent,/preparing ruling/);
+ await new Promise(resolve=>setImmediate(resolve));
+ return {spoken,jobs,pending,badge:get('.lc-override b').classList,dismiss:get('.lc-override button').onclick};
+}
+test('live rehearsal speaks the unlock in achievement mode after the roast finishes',async()=>{
+ const r=await rehearsal();
+ assert.equal(r.badge.visible,false);
+ assert.equal(r.spoken.length,1);
+ r.pending.shift()();r.jobs.get(320)();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(r.badge.visible,true);
+ assert.deepEqual(r.spoken[1],{text:'Achievement unlocked! A Brief Geological Pause.',mode:'achievement'});
+});
+test('repeat, muted, unavailable and dismissed awards never trigger an extra voice',async()=>{
+ const repeat=await rehearsal({repeat:true});repeat.pending.shift()();assert.equal(repeat.jobs.has(320),false);
+ const muted=await rehearsal({mute:true});assert.equal(muted.badge.visible,true);assert.equal(muted.spoken.length,0);
+ const offline=await rehearsal({unavailable:true});offline.pending.shift()();offline.jobs.get(320)();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(offline.badge.visible,true);assert.equal(offline.spoken.length,1);
+ const stopped=await rehearsal();stopped.pending.shift()();stopped.dismiss();assert.equal(stopped.jobs.has(320),false);
+});
