@@ -12,11 +12,12 @@ window.CouncilIncidents=(()=>{
   function classify(entry,game){
     const player=game.roster[entry.seat],other=game.roster[entry.other]?.name||'';
     const type=types[entry.kind],earlier=game.log.filter(x=>x.status==='aired'&&x.seat===entry.seat&&x!==entry);
-    const award=earlier.some(x=>x.kind===entry.kind)?'':type[1];
+    const repeats=earlier.filter(x=>x.kind===entry.kind).length;
+    const award=repeats?'':type[1];
     const claim=type[0]+' · '+player.name+(other?' → '+other:'');
-    const line=entry.kind===0&&other?
+    const line=entry.kind===0&&other&&!repeats?
       player.name+' allegedly betrayed '+other+'. '+other+', the Council has one question. Why the hell did you trust '+player.name+'?':
-      player.name+'. '+type[2+(earlier.length%2)];
+      player.name+(other?' has allegedly betrayed '+other:'')+'. '+type[2+(repeats%2)];
     return {player,other,award,claim,line};
   }
   function mood(minutes,count,kind){

@@ -45,3 +45,31 @@ test('host API is preview-only and the reporter cannot initiate a host operation
  assert.equal(res.code,403);
  assert.doesNotMatch(load('report.html'),/LIVE_COUNCIL_CREATE|service_role|api\('create'\)|api\('read'\)|api\('close'\)/);
 });
+test('an approved statement reaches the preview writer and only a targeted AI response airs',async()=>{
+ const requests=[];
+ const context={module:{},process:{env:{VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/council-awakens'}},AbortSignal,
+  async fetch(url,opts){
+   requests.push([url,JSON.parse(opts.body)]);
+   return {ok:true,json:async()=>({fastOpeningSource:'ai-opening',commentary:requests.length===1?
+    'Atlas, the last pizza slice remains in escrow.':'Welcome, delegations. The draft is open.'})};
+  }};
+ vm.runInNewContext(load('lib/council-preview.cjs'),context);
+ const relay=context.module.exports;
+ const api={module:{},require:()=>relay,AbortSignal};
+ vm.runInNewContext(load('api/council-live.js'),api);
+ const request={method:'POST',headers:{'content-type':'application/json'},body:{op:'write',kind:7,player:'Atlas',other:'',mood:'suspicious',faction:'Test',statement:'Pizza treaty?',host:'never forward'}};
+ const res={setHeader(){},json(v){this.data=v}};
+ await api.module.exports(request,res);
+ assert.match(res.data.line,/pizza slice/);
+ assert.equal(requests[0][0],'https://twilight-drafter-overview.vercel.app/api/council-v7');
+ assert.match(JSON.stringify(requests[0][1]),/Pizza treaty/);
+ assert.doesNotMatch(JSON.stringify(requests[0][1]),/never forward/);
+ await api.module.exports(request,res);
+ assert.equal(res.data.line,null);
+});
+test('a repeated betrayal has a different backup joke',()=>{
+ const g=game(),[e]=I.merge(g,[entry]);
+ const first=I.classify(e,g).line;
+ e.status='aired';
+ assert.notEqual(I.classify({...entry,number:2},g).line,first);
+});
