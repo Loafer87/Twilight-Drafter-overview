@@ -66,7 +66,7 @@ window.LiveCouncil=(()=>{
       <div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>
       <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small></small><p></p></div><button class="lc-hot" id="lc-review-now" hidden>Review report ›</button></div>
       <footer><div><button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
-      <div><button id="lc-tv">TV mode</button><button id="lc-end">Exit table</button><button class="lc-hot" id="lc-finish">Conclude game ›</button></div></footer>
+      <div><button id="lc-pair">Pair phone</button><button id="lc-tv">TV mode</button><button id="lc-end">Exit table</button><button class="lc-hot" id="lc-finish">Conclude game ›</button></div></footer>
     </div>
     <section class="lc-override" hidden aria-live="assertive">
       <small></small><div class="council-lens incident-orb"></div><h2></h2><p></p><b></b><button>Dismiss ›</button>
@@ -148,7 +148,7 @@ window.LiveCouncil=(()=>{
       if(air||!isOpen())return;
       const tick=Date.now(),c=e?I.classify(e,g):null;
       const mood=I.mood((tick-g.started)/60000,g.log.filter(x=>x.status==='aired').length,e?.kind);
-      const turn=air={};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
+      const turn=air={id:tick};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
       let line=e?c.line:I.aside(g,tick);
       if(!e)g.lastAside=line;
       if(e&&g.ai){
@@ -285,6 +285,7 @@ window.LiveCouncil=(()=>{
       exit();
     }
     function exit(){
+      remote?.stop();
       closing=true;clearInterval(timer);clearTimeout(pollTimer);stopAir();archive(g);
       try{sessionStorage.removeItem(key)}catch{}
       if(popup.open)popup.close();dialog.close();dialog.remove();live=null;
@@ -309,6 +310,47 @@ window.LiveCouncil=(()=>{
     });
     dialog.querySelectorAll('[data-step-round]').forEach(b=>b.onclick=()=>{
       g.round=Math.max(1,Math.min(99,g.round+Number(b.dataset.stepRound)));scores();persist();
+    });
+    const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,
+      online:()=>online&&!closed&&!closing,
+      live:()=>({quiet:g.quiet,review:g.review,ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
+        broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
+      run(c){
+        if(!isOpen()||closing||finale||popup.open)return false;
+        if(c.op==='stop'&&air&&air.id===c.before){stopAir();return true}
+        if(c.op==='aside'&&!air){announce(null);return true}
+        if(c.op==='quiet'&&g.quiet===c.before){get('#lc-quiet').click();return true}
+        if(c.op==='step'&&[-1,1].includes(c.delta)){
+          if(c.i==='round'&&g.round===c.before)get('[data-step-round="'+c.delta+'"]').click();
+          else if(Number.isInteger(c.i)&&c.i>=0&&c.i<g.vp.length&&g.vp[c.i]===c.before)
+            get('[data-idx="'+c.i+'"][data-delta-vp="'+c.delta+'"]').click();
+          else return false;
+          return true;
+        }
+        if(c.op==='setting'&&['review','ai','pace','asides'].includes(c.key)&&g[c.key]===c.before){
+          if(c.key==='pace'&&[15,30,60,120].includes(c.value))g.pace=c.value;
+          else if(c.key==='asides'&&[0,15,30,60].includes(c.value)){g.asides=c.value;nextAside=Date.now()+g.asides*60000}
+          else if(c.key==='ai')g.ai=!g.ai;
+          else if(c.key==='review'){
+            g.review=!g.review;
+            if(g.review){
+              if(air?.writing?.status==='queued')stopAir();
+              g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
+            }
+          }else return false;
+          persist();controls();return true;
+        }
+        if(c.op==='finish'&&!air){conclude();return true}
+        const e=Number.isInteger(c.i)&&g.log[c.i];
+        if(!e||c.number!==e.number||e.status!==c.status)return false;
+        if(c.op==='verify'&&e.status==='aired'&&!!e.confirmed===c.before)e.confirmed=!e.confirmed;
+        else if(c.op==='dismiss'&&['queued','pending'].includes(e.status)){
+          if(air?.writing===e)stopAir();
+          e.status='dismissed';e.note='';
+        }else if(c.op==='air'&&!air&&['queued','pending'].includes(e.status)){announce(e);return true}
+        else return false;
+        persist();controls();return true;
+      }
     });
     nextAside=Date.now()+g.asides*60000;
     dialog.showModal();scores();controls();persist();if(g.form)connectLink();

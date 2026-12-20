@@ -143,6 +143,8 @@ window.GalacticReckoning=(()=>{
        }
      }
      on('extend',()=>poll('extend'));
+     // The paired controller confirms early closure on the phone.
+     find('#rk-seal').sealFromHost=()=>poll('seal');
      on('seal',()=>{if(f.turnout<g.roster.length&&seconds>Date.now()&&!confirm('Close now? Missing players will lose their vote.'))return;poll('seal')});
      monitor=setInterval(()=>poll('read'),2200);clock=setInterval(countdown,400);
      if(initial)update(initial);else poll('read');

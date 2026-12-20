@@ -1,0 +1,169 @@
+(()=>{
+  const L=CouncilLink,store='ti-host-controller-v1',get=s=>document.querySelector(s);
+  const main=get('main'),status=get('#status'),leave=get('#leave');
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  let creds,s,tab='Scores',link,timer,dead=false,pending=null,version=0,last='',lastScreen,notice='',noticeUntil=0;
+  const fragment=location.hash.slice(1);
+  if(fragment){
+    history.replaceState(null,'',location.pathname);
+    if(/^[a-f0-9]{32}\.[A-Za-z0-9_-]{43}$/.test(fragment)){
+      const [id,secret]=fragment.split('.');
+      creds={id,secret,token:L.random(32),pin:String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')};
+      try{
+        const prev=JSON.parse(sessionStorage.getItem(store));
+        if(prev?.id===id&&prev.secret===secret)creds=prev;
+        sessionStorage.setItem(store,JSON.stringify(creds));
+      }catch{}
+    }
+  }else try{creds=JSON.parse(sessionStorage.getItem(store))}catch{}
+  if(!creds){status.textContent='No active link';return}
+  link=L.link(creds.id,creds.token,creds.secret);
+  const buttons=[];
+  const button=(label,c,style='',aria='',disabled=false)=>{
+    const n=buttons.push(c)-1;
+    return '<button data-id="'+n+'" class="'+style+'" '+(aria?'aria-label="'+esc(aria)+'"':'')+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
+  };
+  function step(i,n,name,label,tint){
+    const key=i==='round'?'round':'VP for '+name;
+    const act=delta=>({op:'step',i,delta,before:n});
+    return '<div class="row" style="--tint:'+(/^#[a-fA-F0-9]{6}$/.test(tint)?tint:'#ffdc99')+'"><div class="name">'+esc(name)+'<span>'+esc(label)+'</span></div><div class="control">'+
+      button('−',act(-1),'','Decrease '+key,n<=(i==='round'?1:0))+'<strong>'+esc(n)+'</strong>'+
+      button('+',act(1),'','Increase '+key,n>=(i==='round'?99:30))+'</div></div>';
+  }
+  const roster=()=>s.players.map((p,i)=>step(i,s.final?s.final[i]:p.vp,p.name,p.faction,p.tint)).join('');
+  const options=(label,key,items)=>'<label>'+label+'<select data-key="'+key+'">'+items.map(([value,text])=>
+    '<option value="'+value+'" '+(String(value)===String(s[key])?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
+  function reports(){
+    return s.log.map((e,i)=>({...e,index:i})).reverse().sort((a,b)=>(a.status==='aired')-(b.status==='aired')).map(e=>{
+      const action=op=>({op,i:s.phase==='sheet'?e.index:e.i,number:e.number,before:e.confirmed,status:e.status});
+      return '<article><small>Case '+e.number+' · Round '+e.round+' · '+esc(e.status)+'</small><h3>'+esc(e.claim)+'</h3>'+
+        (e.note?'<p>“'+esc(e.note)+'”</p>':'')+'<div class="buttons">'+(e.status==='aired'?
+        button(e.confirmed?'Confirmed · Undo':'Confirm for Archives',action('verify')):button('Air report',action('air'),'primary','',!!s.air)+button('Dismiss',action('dismiss'),'danger'))+'</div></article>';
+    }).join('')||'<section><h2>No incidents yet</h2><p>The Council finds this highly suspicious.</p></section>';
+  }
+  function settings(){
+    const toggle=(key,label)=>'<label>'+label+button(s[key]?'On':'Off',{op:'setting',key,before:s[key]},s[key]?'primary':'',label+(s[key]?' on':' off'))+'</label>';
+    const audio=(key,title)=>'<label>'+title+button(s[key]?'On':'Off',{op:key,before:s[key]},s[key]?'primary':'',title+(s[key]?' on':' off'))+'</label>'+
+      '<label>'+title+' <output>'+s[key+'Volume']+'%</output><input type="range" aria-label="'+title+' volume" min="'+(key==='music'?5:50)+'" max="'+(key==='music'?100:150)+'" step="5" data-key="'+key+'Volume" value="'+s[key+'Volume']+'"></label>';
+    return '<section><small>TV audio</small>'+audio('voice','Council voice')+audio('music','Music')+'</section>'+
+      '<section><small>House rules</small>'+toggle('review','Review all reports')+toggle('ai','AI commentary')+
+      '<p>When AI is on, airing a report sends player names and any approved statement to the Council service.</p>'+
+      options('Time between interruptions','pace',[15,30,60,120].map(x=>[x,x+' sec']))+
+      options('Unsolicited commentary','asides',[[0,'Off'],[15,'15 min'],[30,'30 min'],[60,'60 min']])+'</section>';
+  }
+  function live(){
+    const count=s.log.filter(x=>x.status!=='aired').length;
+    const nav='<nav>'+['Scores','Reports','Council'].map(name=>button(name+(name==='Reports'&&count?' · '+count:''),{tab:name}).replace('<button','<button aria-pressed="'+(tab===name)+'"')).join('')+'</nav>';
+    const top=(s.air?'<small>On air · '+esc(s.broadcast)+'</small>':'')+'<div class="buttons">'+
+      button(s.quiet?'Resume interruptions':'Pause interruptions',{op:'quiet',before:s.quiet},s.quiet?'primary':'')+
+      (s.air?button('Stop broadcast',{op:'stop',before:s.air},'danger'):button('Table update',{op:'aside'}))+'</div>';
+    if(tab==='Reports')return nav+top+'<p>Air a report for the table. Confirm it separately to count it in the Archives.</p>'+reports();
+    if(tab==='Council')return nav+top+settings();
+    return nav+step('round',s.round,'Round','Victory points')+roster()+top+
+      '<div class="buttons">'+button('Review final scores ›',{op:'finish'},'','',!!s.air)+'</div>';
+  }
+  function stage(){
+    const title={sheet:'Final scores',vote:'Secret ballot',ready:'The Galactic Reckoning',show:'Awards',summary:'Ceremony complete',paper:'Galactic Chronicles',film:'Documentary',blocked:'TV controls open'}[s.phase];
+    let html='<section><small>'+esc(s.slide||s.winnerName||'The Council')+'</small><h2>'+title+'</h2>';
+    if(s.phase==='blocked')return html+'<p>Finish or close the panel on the TV to resume phone controls.</p></section>';
+    if(s.phase==='vote')html+='<h2>'+esc(s.count)+' voted · '+esc(s.time)+'</h2>';
+    if(s.phase==='sheet'){
+      const players=s.players.map((p,i)=>[i,p.name]),extras=[['','Unknown'],['none','Nobody'],...players];
+      html+='</section>'+roster()+'<section>'+options('Winner','winner',[['','Select winner'],...players])+options('First betrayal','betrayal',extras)+options('Biggest disaster','disaster',extras);
+      if(s.winner==='')html+='<p>Choose a winner to resolve the tie.</p>';
+      else if(s.final[+s.winner]<Math.max(...s.final))html+='<p>Confirm a lower-scoring winner on the TV.</p>';
+      if(s.log.length)html+='</section><small>Confirm for Archives</small>'+reports()+'<section>';
+    }else if(s.title&&s.title!==title)html+='<p>'+esc(s.title)+'</p>';
+    return html+'<p>'+esc(s.notice)+'</p><div class="buttons">'+s.buttons.map(([key,label])=>
+      button(label,{op:'stage',key,label,slide:s.slide},['play','open','seal','next','gazette'].includes(key)?'primary':'','',
+        s.phase==='sheet'&&['skip','open'].includes(key)&&(s.winner===''||s.final[+s.winner]<Math.max(...s.final)))).join('')+'</div></section>';
+  }
+  function render(){
+    const old=main.innerHTML,phase=main.dataset.phase;
+    buttons.length=0;
+    const html=s.phase==='live'?live():stage();
+    if(last!==html||!old){
+      main.innerHTML=last=html;main.dataset.phase=s.phase;
+      if(phase!==s.phase)window.scrollTo(0,0);
+    }
+    get('#table').textContent=(s.practice?'Rehearsal':'Live')+' · '+s.table;
+  }
+  function end(){
+    dead=true;clearTimeout(timer);version++;
+    try{sessionStorage.removeItem(store)}catch{}
+    status.textContent='Disconnected';leave.hidden=true;main.inert=false;
+    main.innerHTML='<section class="waiting"><h2>Link closed</h2><p>To reconnect, choose Pair phone on the TV and scan a new code.</p></section>';
+  }
+  leave.onclick=()=>{if(confirm('Disconnect this phone from the table?')){link.call('leave').catch(()=>{});end()}};
+  function message(text){notice=text;noticeUntil=Date.now()+3800}
+  async function sync(command){
+    if(dead)return;
+    const v=++version;
+    clearTimeout(timer);
+    let delay=1800;
+    try{
+      let d;
+      if(command){
+        const id=L.random(16);
+        pending={id,time:Date.now()};main.inert=true;status.textContent='Sending…';
+        d=await link.call('send',{id,command:await link.seal(JSON.stringify({...command,phase:s.phase}),id)});
+      }else d=await link.call(s?'read':'claim',s?{}:{pin:creds.pin});
+      if(dead||version!==v)return;
+      leave.hidden=false;
+      if(!d.approved||!d.screen){
+        status.textContent='Waiting for TV';
+        main.innerHTML='<section class="waiting"><small>Check the TV</small><strong id="pin">'+esc(creds.pin)+'</strong><p>Approve this phone on the TV only if both numbers match.</p></section>';
+        delay=1100;return;
+      }
+      if(lastScreen!==d.screen){
+        const state=await link.unseal(d.screen,'screen');
+        if(dead||version!==v)return;
+        s=state;lastScreen=d.screen;
+      }
+      if(pending&&d.ack===pending.id){
+        if(!d.applied)message('Table changed · Check and retry');
+        pending=null;
+      }else if(pending&&Date.now()-pending.time>11000&&!d.pending){
+        pending=null;message('Unconfirmed · Check the TV');
+      }
+      if(!main.querySelector('input:active,select:focus')||pending)render();
+      main.inert=!!pending;
+      status.textContent=pending?'Waiting for TV…':Date.now()<noticeUntil?notice:'● Connected';
+      delay=pending?430:s.phase==='vote'?900:1900;
+    }catch(e){
+      if(dead||version!==v)return;
+      if(e.message==='closed'){end();return}
+      status.textContent='Reconnecting · Keep TV open';main.inert=true;delay=2200;
+    }finally{
+      if(!dead&&v===version&&!document.hidden)timer=setTimeout(()=>sync(),delay);
+    }
+  }
+  main.onclick=e=>{
+    const b=e.target.closest('[data-id]');
+    if(!b||pending||b.disabled)return;
+    const c=buttons[b.dataset.id];
+    if(c.tab){tab=c.tab;render();window.scrollTo(0,0);return}
+    if(c.op==='stage'){
+      const prompts={open:'End reporting and open phone voting?',skip:'End reporting and skip voting?',seal:'Close voting now? Anyone missing will lose their vote.',
+        play:s.phase==='ready'?(s.practice?'Start the rehearsal ceremony?': 'Record '+s.winnerName+' as winner and start the ceremony?'):'',
+        exit:'End the show and jump to the recap?',return:'Close the table and disconnect this phone?'};
+      if(prompts[c.key]&&!confirm(prompts[c.key]))return;
+      if(['open','skip'].includes(c.key))c.review=JSON.stringify([s.final,s.winner,s.betrayal,s.disaster]);
+    }
+    if(c.op==='air'&&s.ai&&s.log.find(x=>x.i===c.i)?.note&&!confirm('Send this statement to the Council service and air the response?'))return;
+    sync(c);
+  };
+  main.oninput=e=>{if(e.target.type==='range')e.target.previousElementSibling.textContent=e.target.value+'%'};
+  main.onchange=e=>{
+    const key=e.target.dataset.key;
+    if(!key||pending)return;
+    const field=s.phase==='sheet',value=field?e.target.value:+e.target.value;
+    e.target.blur();last='';
+    sync({op:field?'field':key.endsWith('Volume')?key:'setting',key,value,before:s[key]});
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)clearTimeout(timer);
+    else if(!dead){main.inert=true;sync()}
+  });
+  sync();
+})();

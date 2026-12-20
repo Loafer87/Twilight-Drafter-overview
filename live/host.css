@@ -109,3 +109,9 @@ html:has(#liveCouncil[open]){overflow:hidden}
  #liveCouncil footer button{flex:1;font-size:14px;padding:.4em}
  .lc-popup{padding:20px}
 }
+#liveCouncil #lc-pair{color:#8ef3ed;border-color:#75eae778}
+#liveCouncil #lc-pair.paired::before{content:'● ';color:#56f1bb}
+#liveCouncil .lc-popup[data-name=pair] svg{max-width:min(46vh,370px);border-radius:8px}
+#liveCouncil .lc-popup[data-name=pair] section{text-align:center;padding:12px}
+#host-pin{font:700 3em Rajdhani,sans-serif;color:#8ef3ed;letter-spacing:.16em}
+#reckoning #host-unlink,#chronicles #host-unlink{position:fixed;right:12px;bottom:4px;z-index:50;background:#06091fdf;padding:3px 8px;min-height:22px;font:600 14px Rajdhani,sans-serif;color:#a2e9e8;border:1px solid #8ef3ed44;border-radius:4px}
