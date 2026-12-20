@@ -16,16 +16,24 @@
  function sample(){
    const profiles=['Joshua','Chris','Shane','Ashley','Kevin','Spencer'].map((displayName,i)=>({displayName,id:'example'+i}));
    const players=profiles.map((p,i)=>({profileId:p.id,name:p.displayName,speaker:i===0,faction:factions.find(f=>f.id===['base-0','base-3','pok-6','te-3','base-6','pok-3'][i])?.name||'Seat '+i}));
+   const events=[];
    let holder=1;
    const sessions=[1,1,4,4,0,0].map((w,i)=>{
      const vp=players.map((p,j)=>j===w?10:4+(7*i+j)%6),prior=holder;holder=w;
      const log=[[0,1,2],[9,0,3],[10,3,0],[2,4,5],[11,2,1],[5,1,null]].filter((entry,k)=>k!==3||i===4).map(([kind,seat,other],j)=>({kind,seat,other,status:'aired',confirmed:true,round:j+1}));
-     return {id:'trial'+i,players,startedAt:Date.now()-(6-i)*86400000*30,completedAt:Date.now()-(6-i)*86400000*30,
+     const id='trial'+i,startedAt=new Date(2026,5+i,14,12,4).getTime(),started=startedAt+24*60000;
+     const ticks=Array.from({length:7},(_,r)=>({at:started+r*70*60000,round:Math.min(6,r+1),vp:vp.map((n,j)=>r===6?n:Math.max(0,Math.round(n*r/6)+(j===1&&r===4?2:0)))}));
+     log.forEach((e,j)=>{
+       e.at=started+(j*64+41)*60000;
+       e.line=CouncilIncidents.classify(e,{roster:players,log:[]}).line;
+     });
+     players.forEach((p,j)=>events.push({sessionId:id,playerId:p.profileId,faction:p.faction,ts:startedAt+(j+1)*180000,pickNumber:j+1}));
+     return {id,players,startedAt,completedAt:started+432*60000,
        status:'complete',winnerId:profiles[w].id,winnerName:profiles[w].displayName,winnerVp:10,bananaAtStake:true,
        bananaHolderBeforeId:profiles[prior].id,bananaHolderAfterId:profiles[w].id,
-       live:{vp,roster:players,log,honours:[{title:'The People’s Villain',seats:[1],category:'Biggest asshole',icon:0},{title:'4D Chess',seats:[w],category:'Best play',icon:1}]}};
+       live:{vp,roster:players,log,ticks,started,honours:[{title:'The People’s Villain',seats:[1],category:'Biggest asshole',icon:0},{title:'4D Chess',seats:[w],category:'Best play',icon:1}]}};
    });
-   return {profiles,sessions,achievements:{},meta:{bananaHolderId:profiles[holder].id,bananaHolderName:profiles[holder].displayName}};
+   return {profiles,sessions,events,achievements:{},meta:{bananaHolderId:profiles[holder].id,bananaHolderName:profiles[holder].displayName}};
  }
  function rail(){
    return '<aside class="ca-rail"><small>Delegations · '+data.players.length+'</small>'+data.players.map((p,i)=>button('select'+i,
@@ -136,7 +144,7 @@
    const admin=document.querySelector('#councilArchive');admin.hidden=page!==5||demo;
    const side=[0,1,4].includes(page)&&selected;
    const html=page===5?files():page===6?wrap('Private cloud archive','<div id="ca-cloud">'+syncPanel()+'</div>'):page===2?hall():page===3?records():!selected?info('Your first draft will create the crew profiles.'):[dossier,rivalries,null,null,vault][page](selected);
-   root.innerHTML='<div class="ca-header"><div><small>'+(demo?'Sample season · Fictional results':'Season 01 · '+data.games.length+' completed games')+'</small><h1>Galactic Archives</h1></div><div class="ca-controls">'+button('sample',demo?'Return to Season 1':'Explore sample season')+(demo?'':button('cloud',esc(C.stateOf().status),'ca-sync'))+'</div></div>'+
+   root.innerHTML='<div class="ca-header"><div><small>'+(demo?'Sample season · Fictional results':'Season 01 · '+data.games.length+' completed games')+'</small><h1>Galactic Archives</h1></div><div class="ca-controls">'+button('press',data.games.length?'The Galactic Gazette':'Preview the Galactic Gazette','ca-press')+button('sample',demo?'Return to Season 1':'Explore sample season')+(demo?'':button('cloud',esc(C.stateOf().status),'ca-sync'))+'</div></div>'+
     '<nav aria-label="Archive sections">'+pages.map((t,i)=>demo&&i>4?'':button('page'+i,t,i===page?'chosen':'')).join('')+'</nav>'+
     '<div class="ca-body '+(side?'split':'')+'">'+(side?rail():'')+'<div class="ca-main">'+html+'</div></div>';
    const select=root.querySelector('select');if(select)select.onchange=()=>{partner=data.players[+select.value].id;render()};
@@ -163,6 +171,7 @@
  root.onclick=async e=>{
    const hit=e.target.closest('[data-action]');if(!hit)return;
    const key=hit.dataset.action,[,verb,n,m]=key.match(/^([a-z]+)(\d+)?(?:-(\d+))?$/)||[];
+   if(verb==='press')return data.games.length?GalacticChronicles.archive(demo,book):GalacticChronicles.archive(true,sample());
    if(verb==='page'){page=+n;partner=''}
    else if(verb==='sample'){demo=!demo;person=partner='';page=0}
    else if(verb==='select'||verb==='p'){person=data.players[n].id;partner='';if(verb==='p')page=0}

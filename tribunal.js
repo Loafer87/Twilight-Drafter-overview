@@ -113,7 +113,7 @@ window.Tribunal=(()=>{
       const pid=councilFindProfile(store,playerName(a.playerIdx))?.id;
       const seat=s.players.find(p=>p.profileId===pid);if(!seat)continue;
       const {id,rejected,second,title}=a.tribunal;
-      seat.tribunal={id,rejected,second:Boolean(second),title};
+      seat.tribunal={id,rejected,second:Boolean(second),title,at:seat.tribunal?.at||Date.now()};
     }
     councilSaveStore(store);
   }

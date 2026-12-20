@@ -93,6 +93,7 @@ window.CouncilGalaxy=(()=>{
       if(interruption)add({...interruption,text:interruption.line,mode:'pick',label:'Priority transmission'});
       function fill(result,ctx,mode,primary){
         const last=mode==='verdict';
+        if(!last&&!practice&&!program.trial)window.ChronicleRecord?.remember(ctx,result);
         add({label:last?'Final verdict':'Council assessment',mode,title:result.title||result.headline||'',
           text:result.text,mood:ctx.councilMood||window.CouncilLens?.assessment(result,ctx)||'composed'});
         const awards=typeof councilAchievementStack==='function'?councilAchievementStack(result,primary):[];

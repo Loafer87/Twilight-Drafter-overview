@@ -185,10 +185,12 @@
   const esc=councilUiEsc;
   function display(scene,seats,practice){
     let data='';
+    const portrait=scene.portrait&&window.GazettePress?.face(scene.portrait);
+    const art=portrait?'<img class="pc-chronicle" src="'+esc(portrait.url)+'" alt="" style="object-position:'+esc(portrait.position||'center')+'">':'';
     if(scene.stats?.length)data='<dl>'+scene.stats.map(([value,label])=>'<div><dt>'+label+'</dt><dd>'+esc(String(value))+'</dd></div>').join('')+'</dl>';
     if(scene.final&&!scene.gold&&!scene.mood)data='<ol>'+seats.map(s=>'<li><span>'+(!s.i&&!practice?'✦':s.i+1)+'</span>'+esc(s.name)+'</li>').join('')+'</ol>';
     return `<article>
-      ${scene.gold?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):''}
+      ${art||(scene.gold?window.CouncilStage?.regalia()||seal('banana'):scene.icon==='eye'?'<div class="pc-eye-space"></div>':scene.icon?seal(scene.icon):'')}
       <div class="pc-tag">${esc(scene.tag)}</div>
       <h2 class="${scene.title.length>20?'pc-long':''}">${esc(scene.title)}</h2>
       ${scene.sub?'<div class="pc-role">'+esc(scene.sub)+'</div>':''}
@@ -282,6 +284,9 @@
     const host=practice?window.CouncilPersonality.create(true):window.CouncilPersonality.live;
     const file=moods||interruption?null:roster(names,host);
     const scenes=interruption?[{...interruption,final:true}]:moods?moodScenes(host,names):program(file,practice,host,fruitOnly);
+    const previous=file&&!fruitOnly?window.GalacticChronicles?.previous()||[]:[];
+    if(previous.length)scenes.unshift(...previous);
+    const welcomeIndex=previous.length+1;
     if(fruitOnly)scenes.at(-1).final=true;
     const dialog=document.createElement('dialog');
     dialog.id='procession';
@@ -330,7 +335,7 @@
     async function prepareNext(i){
       const upcoming=scenes[i];
       if(!upcoming||typeof councilFetchSpeechBytes!=='function')return;
-      if(i===1&&!fruitOnly)await welcomeReady;
+      if(i===welcomeIndex&&!fruitOnly)await welcomeReady;
       if(upcoming.gold)await goldReady;
       if(upcoming.seat)await linesReady;
       if(closed||silent||device||paused||index!==i-1||upcoming.audio)return;
@@ -462,7 +467,7 @@
     if(!silent)window.speechSynthesis?.getVoices();
     if(file)goldReady=writeBeat(scenes.find(s=>s.gold),file,abort.signal,host);
     if(file&&!fruitOnly){
-      welcomeReady=writeBeat(scenes[1],file,abort.signal,host);
+      welcomeReady=writeBeat(scenes[welcomeIndex],file,abort.signal,host);
       linesReady=writeLines(file.seats,abort.signal,host);
       if(practice)playCouncilStinger();
     }else {try{ensureAudio()}catch{}}

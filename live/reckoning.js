@@ -83,7 +83,13 @@ window.GalacticReckoning=(()=>{
          if(data)bridge.intake(data);
          if(sample&&g.practice){
            g.started=f.time-432*60000;g.round=6;
-           [0,5,1,2,3,6].forEach((kind,i)=>g.log.push({kind,seat:[1,1,0,2,3,4][i]%g.roster.length,other:null,round:i+1,status:'aired',number:g.after+i+1,note:'Rehearsal sample'}));
+           g.ticks=[];
+           [0,5,1,2,3,6].forEach((kind,i)=>{
+             const at=g.started+(i*67+27)*60000;
+             const e={kind,seat:[1,1,0,2,3,4][i]%g.roster.length,other:i===0?2%g.roster.length:null,round:i+1,status:'aired',confirmed:true,at,number:g.after+i+1,note:'Rehearsal sample'};
+             e.line=CouncilIncidents.classify(e,g).line;g.log.push(e);
+             g.ticks.push({at,round:i+1,vp:points.map((v,j)=>Math.max(0,v-7+i+(i===4&&j===0?2:0)))});
+           });
          }
          g.vp=points;g.finish=f;save();busy=false;
          if(skip){
@@ -161,6 +167,7 @@ window.GalacticReckoning=(()=>{
          if(!s)throw Error('Could not record the result.');
          const show=A.build(g,f,s);
          f.saved=true;g.honours=show.awards;save();
+         try{show.chronicles=window.GalacticChronicles?.endgame(g,s)}catch{ /* The ceremony can run offline. */ }
          bridge.request('close').catch(()=>{});
          stage=ReckoningShow.play(root,g,show,()=>leave(s));
        }catch(e){busy=false;error(e.message)}

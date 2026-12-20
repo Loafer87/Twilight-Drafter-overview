@@ -65,6 +65,7 @@ function confirmSelection(){
       return;
     }
     const result=await intel.promise;
+    window.ChronicleRecord?.remember(intel.ctx,result);
     if(interruption&&window.CouncilProcession){
       await window.CouncilProcession.interrupt(interruption);
       if(state.phase!=='pick'||state.assignments[state.current]!==a)return;

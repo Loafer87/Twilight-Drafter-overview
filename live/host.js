@@ -9,7 +9,7 @@ window.LiveCouncil=(()=>{
     const store=councilLoadStore(),s=store.sessions.find(s=>s.id===g.session);
     if(!s)return;
     const {roster,vp,round,started,log}=g;
-    s.live={roster,vp,round,started,honours:g.honours,turnout:g.finish?.turnout,log:log.filter(e=>e.status!=='dismissed')};
+    s.live={roster,vp,round,started,ticks:g.ticks,ended:g.finish?.time,ai:g.ai,honours:g.honours,turnout:g.finish?.turnout,log:log.filter(e=>e.status!=='dismissed')};
     councilSaveStore(store);
   }
   async function post(url,body){
@@ -26,7 +26,7 @@ window.LiveCouncil=(()=>{
     open({room:hex(16),host:hex(32),practice:data.trial,session:data.session.id,roster,holder:data.holder,
       calls:ChamberForecasts.judge(data.session).calls.map(c=>[c.label,c.name]),
       round:past?.round||1,vp:past?.vp||roster.map(()=>0),started:past?.started||Date.now(),log:past?.log||[],after:0,
-      review:false,pace:30,quiet:false,ai:true,asides:0});
+      ticks:past?.ticks||[],review:false,pace:30,quiet:false,ai:past?.ai!==false,asides:0});
   }
   function open(g,resume=false){
     const dialog=document.createElement('dialog');dialog.id='liveCouncil';dialog.setAttribute('aria-label','Live Council');
@@ -34,7 +34,7 @@ window.LiveCouncil=(()=>{
     const get=s=>dialog.querySelector(s);
     let finale=false,timer,pollTimer,airTimer,waiting=false,air=null,closing=false,closed=false,online=false,nextAir=0,nextAside=0;
     const pad=n=>String(n).padStart(2,'0');
-    const persist=()=>{cache(g);archive(g)};
+    const persist=()=>{window.ChronicleRecord?.capture(g);cache(g);archive(g)};
     const who=g.room.slice(-5).toUpperCase();
     const request=op=>post(op==='create'?'/api/council-live':endpoint,{op,room:g.room,host:g.host,after:g.after,
       ...(op==='create'?{practice:g.practice,roster:g.roster.map(({name,faction})=>({name,faction}))}:{})});
@@ -167,7 +167,7 @@ window.LiveCouncil=(()=>{
       delete turn.writing;
       if(e){
         if(!['queued','pending'].includes(e.status)){air=null;controls();return}
-        Object.assign(e,{line,award:c.award,status:'aired'});persist();controls();
+        Object.assign(e,{line,award:c.award,status:'aired',airedAt:Date.now()});persist();controls();
       }
       overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
       CouncilLens.set(overlay.querySelector('.council-lens'),mood);
