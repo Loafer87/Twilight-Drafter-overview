@@ -73,7 +73,7 @@
     const nuclear=armed?'<div class="sb-armed"><small>Armed · '+esc(who)+'</small><p>'+esc(topics[topic])+' · Locks again in 8 seconds</p><div class="buttons">'+
       button('Disarm',{local:'cancel'})+button('Fire now',{...cue('nuclear'),armed:true},'sb-fire')+'</div></div>':
       button(s.cooling?'Cooling down':'Nuclear Button',{local:'arm'},'sb-nuclear','',lock);
-    return '<div class="sb"><div class="sb-head"><small>Private soundboard</small><small>TV output</small></div>'+live+
+    return '<div class="sb"><div class="sb-head"><small>Private soundboard</small><small>TV · '+esc(s.fxStatus||'Output')+'</small></div>'+live+
       '<div class="sb-pads">'+radio+'</div>'+
       '<label class="sb-volume">Effects <output>'+s.fxVolume+'%</output><input aria-label="Effects volume" data-key="fxVolume" type="range" min="0" max="100" step="5" value="'+s.fxVolume+'"></label>'+
       '<section>'+pick('target','Delegate',s.players.map(p=>p.name),target)+pick('topic','Offence',topics,topic)+

@@ -182,7 +182,7 @@ window.LiveCouncil=(()=>{
       if(special?.prefix)line=special.prefix+line;
       overlay.dataset.alert=special?.style||'';
       overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
-      if(special?.sound)signal?.sound(special.sound);
+      if(special?.sound)signal?.sound(special.sound,councilVoiceEnabled);
       CouncilLens.set(overlay.querySelector('.council-lens'),mood);
       overlay.querySelector('small').textContent=e?(special?.tag||'Reported incident')+' · Case '+pad(e.number):cue?.tag||'Unsolicited analysis';
       overlay.querySelector('h2').textContent=e?c.claim:cue?.title||'A point of order';
@@ -342,7 +342,7 @@ window.LiveCouncil=(()=>{
       mute:()=>{if(air?.mute){air.audio?.abort();air.mute()}},
       online:()=>online&&!closed&&!closing,
       live:()=>({quiet:g.quiet,review:g.review,ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
-        adaptive:g.adaptive,bulletins:g.bulletins,fxVolume:g.fxVolume,level:director?.level(),
+        adaptive:g.adaptive,bulletins:g.bulletins,fxVolume:g.fxVolume,fxStatus:signal?.status(),level:director?.level(),
         grudges:director?.grudges().map(({a,b})=>[a,b]),cooling:Date.now()<nuclearReady,
         alert:air?.style,
         broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
@@ -362,7 +362,7 @@ window.LiveCouncil=(()=>{
           announce(null,cue);return true;
         }
         if(c.op==='fxVolume'&&c.before===g.fxVolume&&Number.isInteger(c.value)&&c.value>=0&&c.value<=100){
-          g.fxVolume=c.value;if(!g.fxVolume)signal?.stopFx();cache(g);return true;
+          g.fxVolume=c.value;signal?.volume(c.value);cache(g);return true;
         }
         if(c.op==='aside'&&!air){announce(null);return true}
         if(c.op==='quiet'&&g.quiet===c.before){get('#lc-quiet').click();return true}

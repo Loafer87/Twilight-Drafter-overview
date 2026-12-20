@@ -75,3 +75,33 @@ test('each original cue schedules audio and has an immediate stop handle',()=>{
     assert.equal(CouncilSignal.play(cue,0),undefined);
   }
 });
+
+test('live table decodes each stereo asset once, uses the matching buffer and leaves room for speech',async()=>{
+  const calls=[],sources=[],fades=[],ducks=[];
+  const audioCtx={currentTime:0,destination:{},decodeAudioData:async file=>({file,duration:5}),
+    createBufferSource:()=>({connect(){},disconnect(){},start(){sources.push(this)},stop(){this.onended()}}),
+    createGain:()=>({connect(){},disconnect(){},gain:{setValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){},
+      exponentialRampToValueAtTime(value,time){fades.push([value,time])}}})};
+  const {CouncilSignal}=env({audioCtx,ensureAudio(){},hushScore(){},AbortSignal,duckMusic:n=>ducks.push(n),
+    fetch:async file=>{
+      calls.push(file);
+      const data=fs.readFileSync(path.join(__dirname,'..',file));
+      assert.ok(data.length>50000);
+      return {ok:true,arrayBuffer:async()=>file};
+    }});
+  const bus=CouncilSignal.open(game());
+  assert.equal(bus.status(),'Loading');
+  await CouncilSignal.preload();
+  assert.equal(bus.status(),'Ready');
+  assert.equal(calls.length,7);
+  for(const key of ['impact','duel','choir','gavel','warp','dispatch','override']){
+    bus.sound(key,key==='override'||key==='dispatch');
+    assert.equal(sources.at(-1).buffer.file,'/live/sfx/'+key+'.mp3');
+    bus.volume(42);
+    bus.release();
+  }
+  assert.deepEqual(fades,[[.17,.56],[.17,1.46]]);
+  assert.deepEqual(ducks,[3.55,3.55,3.55,3.55,3.55,.95]);
+  assert.equal(sources.length,7);
+  bus.close();
+});

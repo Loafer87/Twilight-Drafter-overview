@@ -1,10 +1,54 @@
-// Original, locally synthesized cues. No media download or second audio player.
+// Pre-rendered stereo effects. The adaptive pulse and offline backup use Web Audio.
 window.CouncilSignal=(()=>{
   const pads=['gavel','duel','choir','impact','dispatch','warp'];
-  function play(key,volume){
+  const clips=[...pads,'override'],ready=new Map(),loading=new Map();
+  function load(key){
+    if(ready.has(key))return Promise.resolve();
+    if(loading.has(key))return loading.get(key);
+    const task=Promise.resolve().then(async()=>{
+      const r=await fetch('/live/sfx/'+key+'.mp3',{signal:AbortSignal.timeout(9000)});
+      if(!r.ok)throw Error('cue unavailable');
+      const data=await r.arrayBuffer();
+      ensureAudio();
+      ready.set(key,await audioCtx.decodeAudioData(data));
+    }).catch(()=>{}).finally(()=>loading.delete(key));
+    loading.set(key,task);
+    return task;
+  }
+  function preload(){
+    if(typeof fetch!=='function')return;
+    return Promise.all(clips.map(load));
+  }
+  const volumeLevel=v=>Math.pow(Math.min(1,Math.max(0,v/100)),.75);
+  function sample(ctx,clip,key,volume,narrated){
+    const t=ctx.currentTime,src=ctx.createBufferSource(),bus=ctx.createGain(),tail=ctx.createGain();
+    src.buffer=clip;
+    bus.gain.value=volumeLevel(volume);
+    // Let the main transient land, then make room for the Council's first words.
+    if(narrated){
+      const lead=key==='override'?1.46:.56;
+      tail.gain.setValueAtTime(1,t+lead-.24);
+      tail.gain.exponentialRampToValueAtTime(.17,t+lead);
+    }
+    src.connect(tail);tail.connect(bus);bus.connect(ctx.destination);
+    let ended=false;
+    src.onended=()=>{ended=true;src.disconnect();tail.disconnect();bus.disconnect()};
+    src.start(t);
+    const stop=()=>{
+      if(ended)return;
+      const now=ctx.currentTime;
+      bus.gain.cancelScheduledValues(now);bus.gain.setTargetAtTime(0,now,.012);
+      src.stop(now+.07);
+    };
+    stop.volume=v=>{if(!ended)bus.gain.setTargetAtTime(volumeLevel(v),ctx.currentTime,.025)};
+    return stop;
+  }
+  function play(key,volume,narrated=false){
     if(![...pads,'override','pulse','siege'].includes(key)||!(volume>0))return;
     try{
       ensureAudio();
+      if(ready.has(key))return sample(audioCtx,ready.get(key),key,volume,narrated);
+      if(clips.includes(key)&&typeof fetch==='function')load(key);
       const ctx=audioCtx,t=ctx.currentTime+.035,bus=ctx.createGain(),limit=ctx.createDynamicsCompressor();
       bus.gain.value=Math.min(1,volume/100)*.68;
       limit.threshold.value=-11;limit.ratio.value=5;
@@ -40,7 +84,10 @@ window.CouncilSignal=(()=>{
         [0,.54].forEach(at=>{brass(at,146.83,.94,.7);note(at,440,439,.54,.08,.045)});
         air(0,100,3500,1.38,.26,1.04);hit(1.12);brass(1.13,73.42,3.5,1);
       }else if(key==='impact'){
-        hit(0);brass(.01,65.41,3.6,1);air(.14,280,90,2.7,.28,.27);
+        air(0,150,4700,.49,1.2,.35);
+        for(const [at,v] of [[.41,1],[.49,.68],[.98,.76],[1.35,.44]]){
+          hit(at,v);air(at,1800,120,1.3,1.4*v);air(at,290,78,3.8,2.9*v);
+        }
       }else if(key==='gavel'){
         [0,.24,.69].forEach((at,i)=>{
           air(at,2800,580,.18,.5);note(at,500,245,.21,.34,.003,'triangle');
@@ -68,6 +115,7 @@ window.CouncilSignal=(()=>{
     }catch{return null}
   }
   function open(g,director){
+    preload();
     const original=typeof soundtrackCurrent==='string'?soundtrackCurrent:'event';
     let track,beat,fx,until=0,cut=false,next=0,level=-1;
     function stopFx(){fx?.();fx=null;until=0}
@@ -88,16 +136,21 @@ window.CouncilSignal=(()=>{
       beat=play(level===1?'pulse':'siege',soundtrackVolume*65);
       next=Date.now()+(level===1?7600:3800);
     }
-    function sound(key){
+    function sound(key,narrated=false){
       stopBeat();stopFx();
       if(key==='override'){cut=true;hushScore(true)}
-      fx=play(key,g.fxVolume);until=Date.now()+4200;
+      fx=play(key,g.fxVolume,narrated);
+      const duration=ready.get(key)?.duration||4.2;
+      until=Date.now()+duration*1000;
+      if(fx&&!cut&&typeof duckMusic==='function')duckMusic(narrated ? .95 : Math.max(1.2,duration-1.45));
     }
+    function volume(v){if(!v)stopFx();else fx?.volume?.(v)}
     function release(){
       stopFx();if(cut){cut=false;hushScore(false)}
     }
     function close(){release();stopBeat();level=-1;tune(original)}
-    return {update,close,sound,release,stopFx,valid:key=>pads.includes(key)};
+    const status=()=>ready.size===clips.length?'Ready':loading.size?'Loading':'Backup';
+    return {update,close,sound,release,stopFx,volume,status,valid:key=>pads.includes(key)};
   }
-  return {open,play};
+  return {open,play,preload};
 })();
