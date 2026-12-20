@@ -41,6 +41,8 @@ const COUNCIL_WETTY_DREDDYS_LORE='Chris calls Dreadnoughts "Wetty Dreddys." Ever
 function councilMergeLore(existing,incoming){return[...(existing||[]),...(incoming||[])].filter((x,i,arr)=>arr.findIndex(y=>String(y).trim().toLowerCase()===String(x).trim().toLowerCase())===i)}
 function councilPruneLoreByPrefix(existing,prefixes){return(existing||[]).filter(line=>!prefixes.some(prefix=>String(line||'').startsWith(prefix)))}
 function councilApplyTableLoreSeed(){
+  if((councilLoadStore().meta.tableLoreSeed||0)>=COUNCIL_TABLE_LORE_VERSION)return;
+  councilResolveProfile('Spencer',true);
   const joshua=councilResolveProfile('Joshua',true),chris=councilResolveProfile('Chris',true),ashley=councilResolveProfile('Ashley',true),kevin=councilResolveProfile('Kevin',true),shane=councilResolveProfile('Shane',true);
   councilAddAlias(ashley.id,'Ash');
   const store=councilLoadStore();
@@ -62,8 +64,9 @@ function councilApplyTableLoreSeed(){
 // Keep the original dossiers intact. Historical titles are never authority for the current holder.
 function councilDossierLore(profile){
   return (profile?.lore||[]).map(line=>{
-    if(line.startsWith('Reigning Banana Tyrant after'))return 'Once styled himself the Banana Tyrant after back-to-back victories. Still considers the throne hereditary.';
-    if(line.startsWith('Has one long-ago victory'))return 'Once endured a championship drought. The Council keeps the commemorative mug.';
+    if(line.startsWith('Possesses suspicious levels'))return 'Possesses suspicious levels of confidence and remains convinced the evening has a protagonist.';
+    if(line.startsWith('Reigning Banana Tyrant after'))return 'Styles himself the Banana Tyrant. Still considers the throne hereditary.';
+    if(line.startsWith('Has one long-ago victory'))return 'The Council has set aside a commemorative mug.';
     if(line.startsWith('Won the most recent game played without'))return 'Once claimed a win in Joshua’s absence should make her champion. Joshua disputed the jurisdiction.';
     return line;
   });

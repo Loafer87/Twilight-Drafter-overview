@@ -86,7 +86,7 @@ window.ReckoningShow=(()=>{
      clear();playing=false;
      get('header strong').textContent='Filed';
      main.className='rk-summary';
-     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+(g.finish.turnout===1?' ballot':' ballots')+'</small><h1>Long live '+esc(g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Council Archives on this device.')+'</p></div>';
+     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+(g.finish.turnout===1?' ballot':' ballots')+'</small><h1>Long live '+esc(g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Galactic Archives.')+'</p></div>';
      get('footer').innerHTML='<button id="rk-replay">Replay ceremony</button><button class="rk-primary" id="rk-return">Return ›</button>';
      get('#rk-return').onclick=done;
      get('#rk-replay').onclick=()=>{stop();Object.assign(handle,play(root,g,{slides,awards},done))};

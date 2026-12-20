@@ -56,7 +56,7 @@ button:disabled{opacity:.52;cursor:auto}
 <div id="extra" hidden><label for="other">Who got betrayed? · optional</label><select id="other"></select></div>
 <label for="detail">Witness statement · optional</label>
 <input id="detail" maxlength="140" autocomplete="off" placeholder="One incriminating detail…">
-<p id="about">No name required. Reports go to the host and may appear on TV and in the game archive.</p>
+<p id="about">No name required. Reports go to the host and may appear on TV and in the game archive. The host confirms events for rivalry records.</p>
 <div id="sendbar"><p id="err" role="alert"></p><button id="send" class="primary" disabled>File report ›</button></div>
 </form>
 <section id="receipt" hidden aria-live="polite"><small>Transmission received</small><h2 id="case"></h2><p id="summary"></p><p>The Council has your report. The host controls what airs.</p><button id="again" class="primary">Report another incident</button></section>
@@ -76,7 +76,7 @@ button:disabled{opacity:.52;cursor:auto}
 <script>
 const $=s=>document.querySelector(s), form=$('form');
 const room=location.hash.slice(1);
-const types=['Betrayal','Fleet disaster','Extortion','Mecatol taken','Terrible decision','Taking forever','Banana in danger','Emergency ruling'];
+const types=['Betrayal','Fleet disaster','Extortion','Mecatol taken','Terrible decision','Taking forever','Banana in danger','Emergency ruling','Alliance','Rescue','Deal honoured','Revenge'];
 let roster=[],seat=-1,kind=-1,busy=false,pending=null;
 const prompts=['Who was the biggest asshole?','Who made the best play?','Who made the worst decision?','Who would you never trust again?','Who was the most entertaining?'];
 let receipt=crypto.randomUUID(),watcher,until=0,locked=false,cast=false,writing=false,checking=false;
@@ -148,7 +148,7 @@ $('#cast').onclick=async()=>{
 };
 function status(text){$('#status').textContent=text}
 async function api(op,data={}){
- const res=await fetch('https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1',{
+ const res=await fetch('https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v3',{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,room,...data}),signal:AbortSignal.timeout(11000)
  });
  const out=await res.json();
@@ -165,9 +165,14 @@ function choices(el,items,select){
   el.append(b);
  });
 }
+const partners={0:'Who got betrayed? · optional',2:'Who paid up? · optional',8:'Allied with whom?',9:'Who was rescued?',10:'Who did they keep their word to?',11:'Who was on the receiving end?'};
+const targetField=$('#other');
+targetField.onchange=update;
 function update(){
- $('#extra').hidden=kind!==0;
- $('#send').disabled=busy||kind<0||seat<0;
+ $('#extra').hidden=!partners[kind];
+ $('#extra label').textContent=partners[kind]||'Other delegate';
+ if(targetField.options.length)targetField.options[0].textContent=kind>=8?'Choose a delegate':'Leave unnamed';
+ $('#send').disabled=busy||kind<0||seat<0||(kind>=8&&!targetField.value);
  $('#send').textContent=busy?'Transmitting…':kind<0||seat<0?'File report ›':'Report '+roster[seat].name+' ›';
 }
 function build(){
@@ -175,7 +180,7 @@ function build(){
   seat=i;$('#other').replaceChildren(new Option('Leave unnamed',''));
   roster.forEach((p,j)=>{if(i!==j)$('#other').add(new Option(p.name,String(j)))});
  });
- choices($('#types'),types.map(t=>[t]),i=>{kind=i});
+ choices($('#types'),types.map(t=>[t]),i=>{kind=i;targetField.value=''});
  seat=kind=-1;form.reset();update();form.hidden=false;$('#receipt').hidden=true;$('#err').textContent='';
 }
 function fail(e){
@@ -196,7 +201,7 @@ async function connect(){
 }
 form.onsubmit=async e=>{
  e.preventDefault();if(busy||seat<0||kind<0)return;
- const note=$('#detail').value.trim(),other=kind===0&&$('#other').value!==''?Number($('#other').value):null;
+ const note=$('#detail').value.trim(),other=partners[kind]&&$('#other').value!==''?Number($('#other').value):null;
  const body={seat,kind,note,other},key=JSON.stringify(body);
  if(pending?.key!==key)pending={key,id:crypto.randomUUID()};
  busy=true;update();$('#err').textContent='';

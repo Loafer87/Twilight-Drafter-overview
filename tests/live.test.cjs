@@ -27,7 +27,7 @@ test('each phone category has a host response, and the mood escalates over play'
  const script=load('report.html').split('<script>')[1].split('</script>')[0];
  new Function(script);
  const types=vm.runInNewContext(script.match(/const types=(\[.*?\]);/)[1]);
- assert.equal(types.length,8);
+ assert.equal(types.length,12);
  types.forEach((title,kind)=>assert.equal(I.types[kind][0],title));
  assert.equal(I.mood(0,0,1),'composed');assert.equal(I.mood(480,0,1),'unstable');
  assert.equal(I.elapsed(9*3600000+17*60000),'09:17');

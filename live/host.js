@@ -1,5 +1,5 @@
 window.LiveCouncil=(()=>{
-  const I=CouncilIncidents,esc=councilEscape,endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1';
+  const I=CouncilIncidents,esc=councilEscape,endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v3';
   const key='ti4-live-preview-v1';
   const hex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
   let live=null;
@@ -131,15 +131,17 @@ window.LiveCouncil=(()=>{
     }
     function log(single){
       panelFor(single?'review':'log',`<small>Case files · ${who}</small><h2>${single?'Review report':'Incident log'}</h2>
-        <p>${single?I.reviewReason(single):'Reports are allegations. Only air statements the table is comfortable hearing. Dismissed reports stay out of the saved game.'}</p>
+        <p>${single?I.reviewReason(single):'Reports are allegations. Air for a joke. Confirm an aired report separately to count it in the Archives. Dismissed reports stay out of the saved game.'}</p>
         ${g.log.length?(single?[single]:[...g.log].reverse()).map(e=>{
           const i=g.log.indexOf(e),c=I.classify(e,g);
           return `<article><small>Case ${pad(e.number)} · Round ${e.round} · ${e.status==='pending'?'Needs host approval':e.status}</small><h3>${esc(c.claim)}</h3>
           ${e.note&&e.status!=='dismissed'?'<p>“'+esc(e.note)+'”</p>':''}
           ${e.line?'<p>'+esc(e.line)+'</p>':''}${e.award?'<b>✦ '+esc(e.award)+'</b>':''}
+          ${e.status==='aired'?'<button data-verify="'+i+'">'+(e.confirmed?'Confirmed · Undo':'Confirm for Archives')+'</button>':''}
           ${['pending','queued'].includes(e.status)?`<div><button data-air="${i}">Air report</button> <button data-dismiss="${i}">Dismiss</button></div>`:''}</article>`;
         }).join(''):'<p>No reports yet.</p>'}`);
       panel.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>{popup.close();announce(g.log[+b.dataset.air])});
+      panel.querySelectorAll('[data-verify]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.verify];e.confirmed=!e.confirmed;persist();log()});
       panel.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.dismiss];e.status='dismissed';e.note='';persist();controls();if(single)popup.close();else log()});
     }
     async function announce(e){
@@ -291,7 +293,7 @@ window.LiveCouncil=(()=>{
     }
     function confirmEnd(){
       stopAir();panelFor('end',`<small>Host controls</small><h2>End Live Council?</h2>
-        <p id="lc-warning">Phone reporting will close. ${g.practice?'Rehearsal results are discarded.':'Scores and the incident log stay in this browser’s Council Archives. Record the winner separately.'}</p>
+        <p id="lc-warning">Phone reporting will close. ${g.practice?'Rehearsal results are discarded.':'Scores and the incident log stay in Galactic Archives. Record the winner separately.'}</p>
         <button id="lc-confirm">Close reporting &amp; return</button>
         <button id="lc-detach" hidden>Exit without closing the phone link</button>`);
       get('#lc-confirm').onclick=finish;get('#lc-detach').onclick=exit;

@@ -8,6 +8,10 @@ window.CouncilIncidents=(()=>{
     ['Taking forever','A Brief Geological Pause','Somewhere a first edition of this game has just finished a turn.','The grandchildren of the original delegation would like a decision.'],
     ['Banana in danger','Attempted Regicide','The royal fruit has been moved to a secure location. Yes, it’s the kitchen.','Somebody get the fucking banana out of there.'],
     ['Emergency ruling','Held in Contempt','The Council finds in favour of whoever can explain this mess in one sentence.','My advisory ruling is that both parties put the rulebook down and make eye contact.']
+    ,['Alliance','Mutually Assured Delusion','A beautiful partnership. Somebody write down the expiry date.','Two signatures. One pen. Absolutely no contingency plan.']
+    ,['Rescue','Cavalry on Call','A rescue operation? I had the eulogy printed and everything.','Heroism has been sighted. The ethics department is weeping.']
+    ,['Deal honoured','A Person of Their Word','Someone kept a promise. Check the box for the correct game.','A deal survived contact with a better offer. Alert the museum.']
+    ,['Revenge','Return to Sender','The grievance department has marked this one paid in full.','Revenge is a dish best served with a fleet on the side.']
   ];
   function classify(entry,game){
     const player=game.roster[entry.seat],other=game.roster[entry.other]?.name||'';
@@ -17,7 +21,7 @@ window.CouncilIncidents=(()=>{
     const claim=type[0]+' · '+player.name+(other?' → '+other:'');
     const line=entry.kind===0&&other&&!repeats?
       player.name+' allegedly betrayed '+other+'. '+other+', the Council has one question. Why the hell did you trust '+player.name+'?':
-      player.name+(other?' has allegedly betrayed '+other:'')+'. '+type[2+(repeats%2)];
+      player.name+(other?' '+({0:'allegedly betrayed',2:'reportedly squeezed',8:'reportedly allied with',9:'reportedly rescued',10:'reportedly kept a promise to',11:'reportedly got revenge on'}[entry.kind])+' '+other:'')+'. '+type[2+(repeats%2)];
     return {player,other,award,claim,line};
   }
   function mood(minutes,count,kind){

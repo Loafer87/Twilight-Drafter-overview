@@ -1,4 +1,5 @@
-const COUNCIL_STORE_KEY='ti4-council-store-v2';
+const COUNCIL_PRESEASON_KEY='ti4-council-store-v2';
+const COUNCIL_STORE_KEY='ti4-council-season-one-v1';
 const COUNCIL_LEGACY_KEY='ti4-council-memory-v1';
 const COUNCIL_JOSHUA_SEED_VERSION=1;
 const COUNCIL_SHARED_STATE_URL='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/galactic-council-state';
@@ -10,24 +11,41 @@ function councilLoadStore(){
     const raw=JSON.parse(localStorage.getItem(COUNCIL_STORE_KEY)||'null');
     if(raw&&raw.version===2&&Array.isArray(raw.profiles)&&Array.isArray(raw.events)&&Array.isArray(raw.sessions)){raw.meta=raw.meta||{};raw.achievements=raw.achievements||{};return councilApplyBootstrap(raw)}
   }catch(e){}
-  return councilMigrateLegacy();
+  return councilFirstSeason();
 }
-function councilSaveStore(store){try{localStorage.setItem(COUNCIL_STORE_KEY,JSON.stringify(store))}catch(e){}}
-function councilMigrateLegacy(){
-  const store=councilEmptyStore();let old=null;
-  try{old=JSON.parse(localStorage.getItem(COUNCIL_LEGACY_KEY)||'null')}catch(e){}
-  if(old&&Array.isArray(old.events)){
-    const profileFor=(name,key)=>{
-      const norm=councilNormalizeName(name||key||'Unknown');
-      let p=store.profiles.find(x=>x.aliasKeys.includes(norm));
-      if(!p){p={id:councilNewId('p'),displayName:String(name||key||'Unknown').trim()||'Unknown',aliases:[String(name||key||'Unknown').trim()||'Unknown'],aliasKeys:[norm],createdAt:Date.now()};store.profiles.push(p)}
-      return p;
-    };
-    old.events.forEach(e=>{const p=profileFor(e.player,e.playerKey);store.events.push({...e,playerId:p.id,player:p.displayName,playerKey:p.id})});
-    Object.entries(old.achievements||{}).forEach(([legacyKey,list])=>{const event=old.events.find(e=>e.playerKey===legacyKey),p=profileFor(event?.player||legacyKey,legacyKey);store.achievements[p.id]=(list||[]).map(a=>({...a,source:a.source||'legacy'}))});
+function councilPreseason(){
+  try{return JSON.parse(localStorage.getItem(COUNCIL_PRESEASON_KEY)||'null')}catch{return null}
+}
+function councilFirstSeason(){
+  // Never edit the old browser snapshot. Carry forward identity and title custody only.
+  const prior=councilPreseason(),store=councilEmptyStore();
+  if(prior?.version===2&&Array.isArray(prior.profiles)){
+    store.profiles=prior.profiles.map(({legacy,...p})=>p);
+    const holder=councilBananaHolder(prior);
+    if(holder){
+      store.meta.bananaHolderName=holder.displayName;
+      store.meta.bananaHolderId=store.meta.bananaAnchorHolderId=holder.id;
+      store.meta.bananaAnchorAt=Date.now();
+      store.meta.previewCrown=true;
+    }
+    try{
+      const open=JSON.parse(sessionStorage.getItem('ti4-live-preview-v1')||'null');
+      if(open&&!open.practice&&open.session&&Date.parse(open.expires)>Date.now())
+        store.sessions=(prior.sessions||[]).filter(s=>s.id===open.session&&s.status!=='complete');
+    }catch{}
   }
-  try{if(old)localStorage.removeItem(COUNCIL_LEGACY_KEY)}catch(e){}
+  store.meta.season=1;
   return councilApplyBootstrap(store);
+}
+function councilSaveStore(store){
+  try{
+    const json=JSON.stringify(store);
+    if(localStorage.getItem(COUNCIL_STORE_KEY)!==json){
+      localStorage.setItem(COUNCIL_STORE_KEY,json);
+      window.CrewCloud?.changed();
+    }
+    return true;
+  }catch(e){return false}
 }
 function councilFindProfile(store,nameOrId){
   const raw=String(nameOrId||'').trim();if(!raw)return null;
@@ -39,8 +57,8 @@ function councilApplyBootstrap(store){
   let joshua=councilFindProfile(store,'Joshua'),josh=councilFindProfile(store,'Josh'),target=joshua||josh;
   if(!target){target={id:councilNewId('p'),displayName:'Joshua',aliases:['Joshua','Josh'],aliasKeys:['joshua','josh'],createdAt:Date.now()};store.profiles.push(target)}
   if(joshua&&josh&&joshua.id!==josh.id){const source=target.id===joshua.id?josh:joshua;store.events.forEach(e=>{if(e.playerId===source.id||e.playerKey===source.id){e.playerId=target.id;e.playerKey=target.id;e.player='Joshua'}});store.sessions.forEach(s=>{s.players?.forEach(p=>{if(p.profileId===source.id){p.profileId=target.id;p.name='Joshua'}});if(s.winnerId===source.id){s.winnerId=target.id;s.winnerName='Joshua'}});store.achievements[target.id]=[...(store.achievements[target.id]||[]),...(store.achievements[source.id]||[])].filter((a,i,arr)=>arr.findIndex(x=>x.title===a.title)===i);delete store.achievements[source.id];target.aliases=[...(target.aliases||[]),source.displayName,...(source.aliases||[])];store.profiles=store.profiles.filter(p=>p.id!==source.id)}
-  target.displayName='Joshua';target.aliases=[...(target.aliases||[]),'Joshua','Josh'].filter((a,i,arr)=>arr.findIndex(x=>councilNormalizeName(x)===councilNormalizeName(a))===i);target.aliasKeys=target.aliases.map(councilNormalizeName);target.legacy={...(target.legacy||{}),games:Math.max(Number(target.legacy?.games)||0,2),wins:Math.max(Number(target.legacy?.wins)||0,2),winStreak:Math.max(Number(target.legacy?.winStreak)||0,2),note:'Entered Council records as the verified back-to-back reigning champion before automated session tracking began.'};
-  const list=store.achievements[target.id]||[];if(!list.some(a=>a.title==='GOLDEN BANANA DYNASTY'))list.push({title:'GOLDEN BANANA DYNASTY',copy:'Arrived in Council records carrying two consecutive victories. The fruit was already hereditary.',source:'legacy',ts:Date.now()});store.achievements[target.id]=list;store.meta.joshuaChampionSeed=COUNCIL_JOSHUA_SEED_VERSION;councilSaveStore(store);return store;
+  target.displayName='Joshua';target.aliases=[...(target.aliases||[]),'Joshua','Josh'].filter((a,i,arr)=>arr.findIndex(x=>councilNormalizeName(x)===councilNormalizeName(a))===i);target.aliasKeys=target.aliases.map(councilNormalizeName);
+  store.meta.joshuaChampionSeed=COUNCIL_JOSHUA_SEED_VERSION;councilSaveStore(store);return store;
 }
 function councilResolveProfile(name,create=true){
   const store=councilLoadStore();let p=councilFindProfile(store,name);if(p||!create)return p;
@@ -57,16 +75,11 @@ async function councilFetchSharedState(){
     if(!r.ok)return null;return await r.json();
   }catch(e){return null}
 }
-async function councilPushSharedBanana(profileOrNull){
-  try{
-    const payload={holderName:profileOrNull?.displayName||null};
-    const r=await fetch(COUNCIL_SHARED_STATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    return r.ok?await r.json():null;
-  }catch(e){return null}
-}
+// A preview result must never change the production championship.
+function councilPushSharedBanana(){return null}
 async function councilSyncSharedBanana(){
   const shared=await councilFetchSharedState();if(!shared||!Object.prototype.hasOwnProperty.call(shared,'holderName'))return null;
-  const store=councilLoadStore();store.meta=store.meta||{};if(store.meta.previewCrown)return null;store.meta.bananaHolderName=shared.holderName||null;
+  const store=councilLoadStore();store.meta=store.meta||{};if(store.meta.previewCrown||window.CrewCloud?.linked())return null;store.meta.bananaHolderName=shared.holderName||null;if(shared.holderName)store.meta.previewCrown=true;
   const local=shared.holderName?councilFindProfile(store,shared.holderName):null;
   store.meta.bananaHolderId=local?.id||null;store.meta.bananaAnchorHolderId=local?.id||null;store.meta.bananaAnchorAt=shared.updatedAt?Math.max(0,Date.parse(shared.updatedAt)||Date.now()):Date.now();
   councilSaveStore(store);
@@ -92,7 +105,7 @@ function councilRebuildBanana(store){
 }
 function councilSetBananaHolder(profileId){
   const store=councilLoadStore(),profile=profileId?councilFindProfile(store,profileId):null;
-  store.meta=store.meta||{};store.meta.bananaAnchorHolderId=profile?.id||null;store.meta.bananaAnchorAt=Date.now();store.meta.bananaHolderId=profile?.id||null;store.meta.bananaHolderName=profile?.displayName||null;
+  store.meta=store.meta||{};store.meta.previewCrown=true;store.meta.bananaAnchorHolderId=profile?.id||null;store.meta.bananaAnchorAt=Date.now();store.meta.bananaHolderId=profile?.id||null;store.meta.bananaHolderName=profile?.displayName||null;
   councilSaveStore(store);councilPushSharedBanana(profile);return profile;
 }
 function councilBananaPreviewForSession(session,store=councilLoadStore()){
@@ -114,10 +127,10 @@ function councilLoadMemory(){const s=councilLoadStore();return{events:s.events,a
 function councilSaveMemory(m){const s=councilLoadStore();if(Array.isArray(m?.events))s.events=m.events;if(m?.achievements)s.achievements=m.achievements;councilSaveStore(s)}
 function councilCompletedSessionsFor(profileId){return councilLoadStore().sessions.filter(s=>s.status==='complete'&&(s.players||[]).some(p=>p.profileId===profileId)).sort((a,b)=>(b.completedAt||b.startedAt||0)-(a.completedAt||a.startedAt||0))}
 function councilHistoryFor(playerOrId){
-  const store=councilLoadStore(),profile=councilFindProfile(store,playerOrId)||councilResolveProfile(playerOrId,true),events=store.events.filter(e=>e.playerId===profile.id||e.playerKey===profile.id),legacy=profile.legacy||{};
+  const store=councilLoadStore(),profile=councilFindProfile(store,playerOrId)||councilResolveProfile(playerOrId,true),events=store.events.filter(e=>e.playerId===profile.id||e.playerKey===profile.id);
   const modernGames=store.sessions.filter(s=>s.status==='complete'&&(s.players||[]).some(p=>p.profileId===profile.id)).sort((a,b)=>(b.completedAt||b.startedAt||0)-(a.completedAt||a.startedAt||0)),modernWins=modernGames.filter(s=>s.winnerId===profile.id),last=modernGames[0]||null;let modernStreak=0;for(const game of modernGames){if(game.winnerId===profile.id)modernStreak++;else break}
-  const legacyGames=Math.max(0,Number(legacy.games)||0),legacyWins=Math.max(0,Number(legacy.wins)||0),legacyStreak=Math.max(0,Number(legacy.winStreak)||0),games=modernGames.length+legacyGames,wins=modernWins.length+legacyWins,winStreak=modernGames.length===0?legacyStreak:(modernStreak===modernGames.length?modernStreak+legacyStreak:modernStreak),lastSeat=last?.players?.find(p=>p.profileId===profile.id);
-  const holdsBanana=store.meta?.bananaHolderId===profile.id,bananaDefenses=store.sessions.filter(s=>s.status==='complete'&&s.bananaAtStake&&s.bananaHolderBeforeId===profile.id&&s.winnerId===profile.id).length,bananaTakes=store.sessions.filter(s=>s.status==='complete'&&s.bananaAtStake&&s.bananaHolderBeforeId!==profile.id&&s.winnerId===profile.id).length;return{profile,events,total:events.length,factions:events.reduce((a,e)=>(a[e.faction]=(a[e.faction]||0)+1,a),{}),speakerCount:events.filter(e=>e.speaker).length,achievements:store.achievements[profile.id]||[],games,wins,winRate:games?Math.round((wins/games)*100):0,winStreak,holdsBanana,bananaDefenses,bananaTakes,legacyRecord:legacy.note||'',lastGame:last?{date:last.completedAt||last.startedAt,faction:lastSeat?.faction||null,won:last.winnerId===profile.id,winnerName:last.winnerName||councilProfileName(last.winnerId),vp:last.winnerVp??null,note:last.note||''}:null};
+  const games=modernGames.length,wins=modernWins.length,winStreak=modernStreak,lastSeat=last?.players?.find(p=>p.profileId===profile.id);
+  const holdsBanana=store.meta?.bananaHolderId===profile.id,bananaDefenses=store.sessions.filter(s=>s.status==='complete'&&s.bananaAtStake&&s.bananaHolderBeforeId===profile.id&&s.winnerId===profile.id).length,bananaTakes=store.sessions.filter(s=>s.status==='complete'&&s.bananaAtStake&&s.bananaHolderBeforeId!==profile.id&&s.winnerId===profile.id).length;return{profile,events,total:events.length,factions:events.reduce((a,e)=>(a[e.faction]=(a[e.faction]||0)+1,a),{}),speakerCount:events.filter(e=>e.speaker).length,achievements:store.achievements[profile.id]||[],games,wins,winRate:games?Math.round((wins/games)*100):0,winStreak,holdsBanana,bananaDefenses,bananaTakes,legacyRecord:'',lastGame:last?{date:last.completedAt||last.startedAt,faction:lastSeat?.faction||null,won:last.winnerId===profile.id,winnerName:last.winnerName||councilProfileName(last.winnerId),vp:last.winnerId===profile.id?last.winnerVp??null:last.live?.vp?.[last.live.roster.findIndex(p=>p.faction===lastSeat?.faction)]??null,note:last.note||''}:null};
 }
 function councilContext(a,f){
   const player=playerName(a.playerIdx),history=councilHistoryFor(player),profile=history.profile;
@@ -155,6 +168,6 @@ function councilAddAlias(profileId,alias){
   target.aliases=[...(target.aliases||[]),clean].filter((a,i,arr)=>arr.findIndex(x=>councilNormalizeName(x)===councilNormalizeName(a))===i);target.aliasKeys=target.aliases.map(councilNormalizeName);councilRebuildBanana(store);councilRebuildResultAchievements(store);councilSaveStore(store);return true;
 }
 function councilClearTestRecords(){const store=councilLoadStore(),isTest=p=>[p.displayName,...(p.aliases||[])].some(n=>/^test(?:\s*\d+)?$/i.test(String(n).trim())||/^test\d+$/i.test(String(n).trim())),ids=new Set(store.profiles.filter(isTest).map(p=>p.id));if(!ids.size)return 0;store.events=store.events.filter(e=>!ids.has(e.playerId));store.sessions=store.sessions.filter(s=>!(s.players||[]).some(p=>ids.has(p.profileId)));ids.forEach(id=>delete store.achievements[id]);store.profiles=store.profiles.filter(p=>!ids.has(p.id));if(ids.has(store.meta?.bananaHolderId)||ids.has(store.meta?.bananaAnchorHolderId)){store.meta.bananaHolderId=null;store.meta.bananaAnchorHolderId=null;store.meta.bananaAnchorAt=0}councilRebuildBanana(store);councilRebuildResultAchievements(store);councilSaveStore(store);return ids.size}
-function councilWipeAllMemory(){const store=councilEmptyStore();store.meta.joshuaChampionSeed=COUNCIL_JOSHUA_SEED_VERSION;store.meta.bananaHolderId=null;store.meta.bananaAnchorHolderId=null;store.meta.bananaAnchorAt=0;councilSaveStore(store);state.councilSessionId=null}
+function councilWipeAllMemory(){const store=councilEmptyStore();store.meta.season=1;store.meta.joshuaChampionSeed=COUNCIL_JOSHUA_SEED_VERSION;store.meta.bananaHolderId=null;store.meta.bananaAnchorHolderId=null;store.meta.bananaAnchorAt=0;councilSaveStore(store);state.councilSessionId=null}
 
 try{setTimeout(()=>councilSyncSharedBanana(),120)}catch(e){}

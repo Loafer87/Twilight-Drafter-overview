@@ -41,14 +41,16 @@ window.GalacticReckoning=(()=>{
      const aired=g.log.filter(e=>e.status==='aired'),waiting=g.log.filter(e=>['pending','queued'].includes(e.status)).length;
      const field=(id,title)=>'<label>'+title+'<select id="rk-'+id+'"><option value="">Unknown · skip</option><option value="none">Nobody</option>'+seats+'</select></label>';
      root.innerHTML='<div class="rk-wrap"><div class="rk-book"><small>'+label+' · Final scores</small><h1>The Galactic Reckoning</h1>'+
-       '<p>Confirm the result before voting. Only aired incidents qualify for awards.</p>'+
+       '<p>Only aired reports qualify for awards. Confirm events separately to count them in the season.</p>'+
        '<div class="rk-scores">'+g.roster.map((p,i)=>'<label>'+esc(p.name)+'<input aria-label="'+esc(p.name)+' final VP" type="number" min="0" max="30" step="1" required value="'+g.vp[i]+'"> VP</label>').join('')+'</div>'+
        '<div class="rk-fields"><label>Winner<select id="rk-winner"><option value="">Select winner</option>'+seats+'</select></label>'+field('betrayal','First betrayal')+field('disaster','Biggest disaster')+'</div>'+
+       (aired.length?'<details><summary>Confirm events for Archives · '+aired.length+' aired</summary>'+aired.map((e,i)=>'<label style="display:block"><input type="checkbox" data-confirm="'+i+'" '+(e.confirmed?'checked':'')+'> Round '+e.round+' · '+esc(CouncilIncidents.classify(e,g).claim)+'</label>').join('')+'</details>':'')+
        '<p>'+aired.length+' aired · '+waiting+' waiting. Opening the ballot ends reporting. '+(g.practice?'Rehearsal results are discarded.':'The preview saves this result in this browser only.')+'</p>'+
        '<p id="rk-error" role="alert"></p><nav>'+action('back','Back to table')+(g.practice&&!g.log.length?action('sample','Load sample game'):'')+action('skip','Skip voting')+action('open','Open phone voting ›',true)+'</nav></div></div>';
      const first=aired.find(e=>e.kind===0);
      if(first)find('#rk-betrayal').value=first.seat;
-     const inputs=Array.from(root.querySelectorAll('input'));
+     root.querySelectorAll('[data-confirm]').forEach(el=>el.onchange=()=>{aired[+el.dataset.confirm].confirmed=el.checked;save()});
+     const inputs=Array.from(root.querySelectorAll('input[type=number]'));
      function leader(){
        const points=inputs.map(el=>el.valueAsNumber),leaders=A.winners(points);
        find('#rk-winner').value=leaders.length===1?leaders[0]:'';
@@ -144,7 +146,7 @@ window.GalacticReckoning=(()=>{
      const f=g.finish;
      root.innerHTML='<div class="rk-wrap"><div class="rk-ready">'+icon(8)+'<small>'+label+' · '+(f.skip?'No ballot':f.turnout+(f.turnout===1?' ballot sealed':' ballots sealed'))+'</small>'+
        '<h1>The Galactic Reckoning</h1><p>'+esc(g.roster[f.winner].name)+' · '+g.vp[f.winner]+' VP · '+A.honours(g,f).length+' awards</p>'+
-       '<p>'+(g.practice?'Practice only. Nothing goes on your permanent record.':'Starting the ceremony records the winner and awards in this browser.')+'</p>'+
+       '<p>'+(g.practice?'Practice only. Nothing goes on your permanent record.':'Starting the ceremony records the winner and awards in Galactic Archives.')+'</p>'+
        '<p id="rk-error" role="alert"></p><nav>'+action('return','Exit ceremony')+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
      on('return',()=>{
        if(!f.saved&&!confirm('Exit without recording a winner? The table will close and this ballot will be discarded.'))return;

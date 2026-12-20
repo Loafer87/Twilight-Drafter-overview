@@ -17,6 +17,10 @@ window.ReckoningAwards=(()=>{
   [5,'Heat Death of the Universe','The Geological Survey','Eternity’s Favourite Child','Your turn has been carbon dated. The results are upsetting.'],
   [0,'Banana Republic','Fruit of the Crime','Enemy of the Peel','The royal fruit now travels in an armoured lunchbox.'],
   [4,'Held in Contempt','The Rules Barrister','Supreme Court Regular','Counsel, the rulebook would like to see other people.']
+  ,[7,'Mutual Interest','Alliance Broker','Coalition Architect','Half of diplomacy is having someone else answer the door.']
+  ,[8,'The Cavalry','The Lifeline','Galactic Guardian','You showed up when it counted. Someone owes you a beer.']
+  ,[1,'Word of Honour','A Binding Promise','The Last Honest Delegate','Congratulations. I had almost deleted the word integrity from my vocabulary.']
+  ,[3,'Settling Accounts','Grudge Collector','The Long Memory','You kept the receipt. And the warships.']
  ];
  function winners(counts){
   const high=Math.max(0,...counts);
@@ -82,7 +86,11 @@ window.ReckoningAwards=(()=>{
      'Your tactical judgement was formally questioned. Our review board would also like to know what the hell that was.',
      'Your turn made the minutes. It very nearly made the hours.',
      'Royal security flagged you as a threat to the Banana. Please empty your pockets. Slowly.',
-     'Your case made it to the emergency docket. Legal would like their weekend back.'
+     'Your case made it to the emergency docket. Legal would like their weekend back.',
+     'An alliance made the record. The ink is under armed guard.',
+     'A rescue was reported. The galaxy still has a pulse.',
+     'Someone actually kept a deal. The transcription team asked me to double check.',
+     'Revenge made the minutes. The appeals process is going to be spectacular.'
    ];
    const quiet=[
      'No complaints aired. Either excellent conduct or excellent document disposal.',

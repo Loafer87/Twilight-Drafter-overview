@@ -1,8 +1,8 @@
 // The protected preview authorizes room creation. Guest links never point at
 // this deployment and contain no host token or database credential.
 const preview=require('../lib/council-preview.cjs');
-const endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1';
-const topics=['a broken deal','a catastrophic fleet loss','trade extortion','taking Mecatol Rex','an incredibly questionable move','excessive deliberation','threatening the Golden Banana','a dispute submitted for a ceremonial ruling'];
+const endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v3';
+const topics=['a broken deal','a catastrophic fleet loss','trade extortion','taking Mecatol Rex','an incredibly questionable move','excessive deliberation','threatening the Golden Banana','a dispute submitted for a ceremonial ruling','forming an alliance','rescuing another player','keeping a deal','getting revenge'];
 async function write(b,res){
   const {kind,player,faction,other,mood,statement}=b;
   if(!Number.isInteger(kind)||!topics[kind]||![player,faction,other,statement,mood].every(v=>typeof v==='string'&&v.length<=160))
@@ -27,6 +27,18 @@ module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='POST'||!preview.enabled||!req.headers['content-type']?.includes('application/json'))return res.status(403).json({error:'unavailable'});
   const b=req.body||{};
+  if(b.op==='archive'){
+    if(!process.env.LIVE_COUNCIL_CREATE||req.headers.origin!=='https://'+req.headers.host)return res.status(403).json({error:'denied'});
+    const {action,revision,box,token}=b;
+    if(!['save','load','erase'].includes(action)||!Number.isSafeInteger(revision)||revision<0||typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)
+      ||(action==='save'&&(typeof box!=='string'||box.length>3500000)))return res.status(400).json({error:'invalid'});
+    try{
+      const r=await fetch('https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-archive-v1',{
+        method:'POST',headers:{'Content-Type':'application/json','x-council-create':process.env.LIVE_COUNCIL_CREATE},
+        body:JSON.stringify({action,revision,box:action==='save'?box:undefined,token}),signal:AbortSignal.timeout(14000),redirect:'error'});
+      return res.status(r.status).json(await r.json());
+    }catch{return res.status(503).json({error:'offline'})}
+  }
   if(b.op==='write'||b.op==='honour')return write(b,res);
   if(!['create','read','close'].includes(b.op))return res.status(400).json({error:'invalid'});
   const headers={'Content-Type':'application/json'};

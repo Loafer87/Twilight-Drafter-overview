@@ -14,6 +14,7 @@
   const words=(n,unit)=>n+' '+unit+(n===1?'':'s');
   function roster(names,host){
     const store=councilLoadStore(), holder=councilBananaHolder(store);
+    const season=window.CrewLedger?.build(store);
     const seats=names.map((input,i)=>{
       const profile=councilFindProfile(store,input);
       const name=profile?.displayName||input;
@@ -27,7 +28,8 @@
         'Your seat comes with a vote, a flag and absolutely no guarantee of competent neighbours.',
         'Your appointment was unanimous. Several delegates have since asked what they voted for.'
       ];
-      const title=identity==='joshua' && (champion||!h.games)?'Self-appointed King of Twilight':role;
+      const rep=season?.byId.get(id);
+      const title=rep?.games>=2?rep.title:identity==='joshua' && (champion||!h.games)?'Self-appointed King of Twilight':role;
       return {i,id,name,identity,champion,title,icon,h,line:host.fresh("seat-"+councilHash(identity),lines)};
     });
     const recorded=store.sessions.filter(s=>s.status==='complete')
@@ -106,11 +108,11 @@
         sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
         line:prefix+toast+suffix});
     if(fruitOnly)return scenes;
-    const incident=window.ChamberForecasts?.callback(seats,recorded)||callback(file,host);
+    const incident=window.CrewLedger?.callback(seats,recorded,host)||window.ChamberForecasts?.callback(seats,recorded)||callback(file,host);
     if(incident)scenes.push(incident);
     for(const seat of seats){
       const {name,i,h,title,icon,line}=seat;
-      const stats=h.games?[[h.wins,'Wins'],[h.games,'Games'],[h.winRate+'%','Win rate']]:[];
+      const stats=[[h.wins||0,'Wins'],[h.games||0,'Games'],[h.games?h.winRate+'%':'—','Win rate']];
       scenes.push({seat,tag:(practice?'Seat ':'Pick ')+String(i+1).padStart(2,'0')+(!i&&!practice?'   ✦   Speaker':''),
         title:name,sub:title,icon,stats,line,foot:h.lastGame?.faction?'Last campaign  ·  '+h.lastGame.faction+(h.lastGame.won?'  ·  Victory':'  ·  Defeat'):''});
     }
