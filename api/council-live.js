@@ -34,18 +34,22 @@ module.exports=async(req,res)=>{
       !kinds.every(k=>Number.isInteger(k)&&topics[k])||!['','defended','claimed'].includes(fruit)||
       !Number.isInteger(appeals)||appeals<0||appeals>12)return res.status(400).json({error:'invalid'});
     try{
-      const r=await preview.request('council-v7',{mode:'opening',players:[],transmissionNonce:crypto.randomUUID(),tableLore:[
-        'This sting opens the next chapter of the Galactic Gazette. The game just ended. HEADLINE is an original short cinematic chapter title inspired by the listed themes, no names or numbers.',
-        'BODY is a dry satirical newspaper editorial about the absurdity of one of these themes. Use 18 to 26 words. No greeting, no draft opening, no invitations, seat counts, names, invented results, scores or incidents. If no news, mock the length of galactic government paperwork.',
-        'Confirmed topics: '+(kinds.map(k=>topics[k]).join(', ')||'none')+'. '+(fruit?'Golden Banana '+fruit+'. ':'')+(appeals?'Collins Mulligan invoked.':'')
+      const r=await preview.request('council-v7',{mode:'opening',players:[{title:'The Editor of the Galactic Gazette'}],transmissionNonce:crypto.randomUUID(),tableLore:[
+        'This is the opening paragraph for a satirical newspaper printed AFTER the game. Write in the past tense as an editor. Skip introductions and ceremonial language.',
+        'The lead story is '+(kinds.length?topics[kinds[0]]:fruit?'the Golden Banana being '+fruit:appeals?'a Collins Mulligan':'galactic paperwork')+'. Write a new short film title inspired by that story as your headline.',
+        'For the body write a deadpan editorial in two short sentences, 18 to 24 words altogether. Only joke about this story. Keep everyone anonymous. No stats, names, invitations or additional events.'
       ]},AbortSignal.timeout(7600));
       if(r.ok){
-        const {fastOpeningSource,headline,commentary}=await r.json();
+        const {fastOpeningSource,headline,title:alternate,commentary}=await r.json();
         const clean=s=>typeof s==='string'?s.trim().replace(/\s+/g,' ').replace(/[—;]/g,','):'';
-        const title=clean(headline),line=clean(commentary);
-        if(fastOpeningSource==='ai-opening'&&title&&title.length<=61&&line&&line.length<=220&&
-          !/[<>/#*:\d]|\b(welcome|draft|seated|delegations|speaker token|roll call|joshua|ashley|chris|shane|spencer|kevin)\b/i.test(title+' '+line))
-          return res.json({title,line});
+        const suitable=s=>!/[<>/#*\d]|\b(welcome|draft|seated|speaker token|roll call|joshua|ashley|chris|shane|spencer|kevin)\b/i.test(s);
+        const heading=clean(headline||alternate);
+        const title=heading.length<=65&&suitable(heading)?heading:null;
+        const line=(clean(commentary).match(/[^.!?]+[.!?]+/g)||[]).map(x=>x.trim()).filter(suitable)
+          .reduce((out,x)=>out.length+x.length<216?(out+' '+x).trim():out,'');
+        console.info('Gazette type check',{ai:fastOpeningSource==='ai-opening',heading:!!title,editorial:line.length>=20});
+        if(fastOpeningSource==='ai-opening'&&(title||line.length>=20))
+          return res.json({title,line:line.length>=20?line:null});
       }
     }catch{}
     return res.json({line:null});

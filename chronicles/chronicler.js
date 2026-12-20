@@ -5,7 +5,7 @@ window.GalacticChronicles=(()=>{
    const r=await fetch('/api/council-live',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({op:'press',...issue.facts}),signal:AbortSignal.timeout(9800)});
    const {title,line}=await r.json();
-   if(!r.ok||!title||!line)throw Error('offline');
+   if(!r.ok||(!title&&!line))throw Error('offline');
    return {title,line,stamp:issue.stamp};
  }
  function list(book){return CrewLedger.build(book).games}
@@ -22,6 +22,7 @@ window.GalacticChronicles=(()=>{
        target.press=copy;councilSaveStore(b);
      }
      cache.set(s,copy);
+     return copy;
    });
  }
  function archive(demo=false,book=councilLoadStore(),session=null,mode='paper'){
@@ -104,7 +105,11 @@ window.GalacticChronicles=(()=>{
      if(key==='edit'&&!writing){
        writing=true;b('edit').disabled=true;status('The editor is dictating…');
        let msg='The editor has filed a new edition.';
-       try{await auto(s,number,demo,book.events,true)}catch{msg='AI editor unavailable. Your current edition is still ready.'}
+       try{
+         const copy=await auto(s,number,demo,book.events,true);
+         if(!copy?.line)msg='AI chapter title ready. The original editorial stays in print.';
+         else if(!copy?.title)msg='New AI editorial ready. The original chapter title stays in print.';
+       }catch{msg='AI editor unavailable. Your current edition is still ready.'}
        writing=false;
        if(ticket===version)return render(msg);
        if(b('edit'))b('edit').disabled=false;

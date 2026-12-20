@@ -59,7 +59,7 @@ body:has(#chronicles[open]){overflow:hidden}
  #chronicles.gc-cinema article,.gc-credits div{animation:gc-entry .8s cubic-bezier(.15,.7,.2,1) both}
  #chronicles.gc-cinema img{animation:gc-entry 1.2s both}
  .gc-credits div{animation-delay:calc(var(--n)*.24s)}
- #chronicles .paused *{animation-play-state:paused!important}
+ #chronicles.gc-cinema .paused *{animation:none!important}
  @keyframes gc-entry{from{opacity:0;translate:0 12px}to{opacity:1;translate:0}}
 }
 @media(max-width:800px){

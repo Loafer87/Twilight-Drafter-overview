@@ -83,9 +83,7 @@ window.GazettePress=(()=>{
    c.strokeStyle=paper;c.lineWidth=5;
    for(let j=0;j<4;j++){c.beginPath();c.ellipse(0,-15+j*10,106,21,0,0,Math.PI);c.stroke()}
    c.strokeStyle=ink;c.lineWidth=6;c.beginPath();c.ellipse(0,0,124,25,0,0,Math.PI*2);c.stroke();c.restore();
-   print('THE',339,222,158,47,display);
-   print('Galactic Gazette',321,343,1421,201,roman,'bold');
-   bar(200,3,500,1236);
+   print('The Galactic Gazette',316,334,1420,174,roman,'bold');
    bar(382,7);bar(395,2);
    center('I N D E P E N D E N T   J O U R N A L I S M     ✦     S I N C E   T H E   F A L L   O F   T H E   L A Z A X',438,29,sans);
    bar(459,3);
