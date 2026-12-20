@@ -213,6 +213,14 @@
      if(confirm('Permanently remove all local Season 1 results and profiles?')){councilWipeAllMemory();councilRenderArchive()}
    };
  };
+ window.CrewPublications={
+   sample:()=>GalacticChronicles.archive(true,sample()),
+   latest(){
+     const store=councilLoadStore();
+     if(L.build(store).games.length)GalacticChronicles.archive(false,store);
+     else this.sample();
+   }
+ };
  function previewPress(){
    if(location.hash!=='#gazette'||document.querySelector('dialog[open]')||document.body.classList.contains('drafting'))return;
    switchView('history');GalacticChronicles.archive(true,sample());

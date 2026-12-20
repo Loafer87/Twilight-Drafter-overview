@@ -19,7 +19,7 @@
   }
   function saveMulliganRules(){try{localStorage.setItem(RULES_KEY,JSON.stringify(mulliganRules))}catch{}}
   function renderMulliganRules(){
-    const host=document.querySelector('#setupScreen .panel:nth-child(2)');if(!host)return;
+    const host=document.querySelector('#homeRules')||document.querySelector('#setupScreen .panel:nth-child(2)');if(!host)return;
     let box=document.querySelector('#mulliganRulesBox');
     if(!box){
       box=document.createElement('div');box.id='mulliganRulesBox';box.className='mulligan-rules-box';

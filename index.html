@@ -37,34 +37,59 @@
 <link rel="stylesheet" href="archives/crew.css">
 <link rel="stylesheet" href="chronicles/chronicles.css">
 <link rel="preload" as="image" href="galaxy-sky.webp">
+<link rel="stylesheet" href="home/council.css">
+<link rel="preload" as="image" href="home/capital.webp">
 </head>
 <body>
 <canvas id="space"></canvas><div class="aurora"></div>
 <div class="shell">
-  <div class="topbar"><div class="brand-mini">Twilight Imperium IV • Game Night Utility</div><div class="tools"><button class="tool" id="musicBtn">♪ Soundtrack Off</button><button class="tool" id="voiceBtn" aria-pressed="true" title="Council speech is AI-generated, not a human recording.">◉ AI Voice On</button><button class="tool" id="shareBtn">⧉ Copy Draft Link</button><button class="tool" id="tvBtn">▣ TV Mode</button></div></div>
-  <header class="hero"><div class="eyebrow">The Galactic Council Convenes</div><h1>Faction Draft</h1><div class="sub">Choose your civilization • claim your destiny • blame the speaker</div><div class="ornament"><div class="hex"></div></div></header>
+  <div class="topbar">
+    <div class="brand-mini"><svg viewBox="0 0 52 52" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="26" cy="26" r="19"/><circle cx="26" cy="26" r="16" opacity=".48"/><path d="M26 1 31 21 50 26 31 31 26 51 21 31 2 26 21 21Z" fill="#121524"/><path d="M26 1v25l-5-5zm0 50V26l5 5zm24-25H26l5-5zM2 26h24l-5 5z" fill="currentColor"/><path d="m12 12 6 6m16 16 6 6M12 40l6-6m16-16 6-6"/></svg>Twilight Imperium <span>IV</span></div>
+    <div class="tools"><button class="tool" id="musicBtn">♪ Soundtrack Off</button><button class="tool" id="voiceBtn" aria-pressed="true" title="Council speech is AI-generated, not a human recording.">◉ AI Voice On</button><button class="tool" id="shareBtn">⧉ Copy Draft Link</button><button class="tool" id="tvBtn">▣ TV Mode</button></div>
+  </div>
   <nav class="nav" aria-label="App sections"><button class="active" data-view="setup">Council Session</button><button data-view="guide">Faction Archive</button><button data-view="history">Galactic Archives</button></nav>
   <main>
     <section class="view active" id="setupView">
-      <div id="setupScreen" class="setup-grid">
-        <div class="panel panel-pad"><div class="section-label">I • Galaxy Composition</div><div class="section-title">Choose the faction pool</div><div class="section-help">Base game is always present. Turn on the expansions your table is actually using for tonight's draft.</div><div class="exp-grid" id="expGrid"></div><div class="hint-box"><b>Recommended:</b> Base + Prophecy of Kings + Thunder's Edge. Discordant Stars remains optional.</div></div>
-        <div class="panel panel-pad"><div class="section-label">II • Council Delegation</div><div class="config-row"><div class="config-box"><label>Players</label><div class="stepper"><button data-step="players" data-delta="-1">−</button><strong id="playerCount">6</strong><button data-step="players" data-delta="1">+</button></div></div><div class="config-box"><label>Faction Choices Per Player</label><div class="stepper"><button data-step="perPlayer" data-delta="-1">−</button><strong id="optionCount">3</strong><button data-step="perPlayer" data-delta="1">+</button></div></div></div><section id="procession-panel" hidden>
-          <label><input type="checkbox" id="procession-enabled" checked> Opening ceremony</label>
-          <span>Summon the delegates and present the Golden Banana before the first pick.</span>
-          <button type="button" id="procession-rehearse">▷ Rehearse opening</button>
-          <button type="button" id="procession-fruit">♛ Rehearse coronation</button>
-          <button type="button" id="procession-moods">◉ Rehearse moods</button>
-          <small>Rehearse moods for a sample draft with a surprise interruption. Leave names blank for the crew. No game recorded.</small>
-          <label class="gx-setting"><input type="checkbox" id="gx-enabled" checked> Cinematic faction reveals</label>
-          <button type="button" id="gx-picks">✦ Rehearse picks</button>
-          <button type="button" id="gx-demo">✦ Rehearse factions</button>
-          <button type="button" id="gx-appeal">⚖ Rehearse Mulligan</button>
-          <button type="button" id="cc-demo">✦ Rehearse chamber</button>
-          <button type="button" id="lc-demo">◉ Rehearse Live Council</button>
-          <button type="button" id="rk-demo">✦ Rehearse awards</button>
-          <button type="button" id="lc-resume" hidden>Resume Live Council</button>
-          <small>Watch a reveal and hear the Council respond. Rehearsals leave your draft untouched.</small>
-        </section><div class="section-label names-label">Council Members</div><div class="names" id="names"></div><div class="seedbox"><span>Draft Seed</span><code id="seedText"></code><button id="rerollSeed" title="Generate new seed">↻ New</button></div><button class="launch" id="launchBtn">⬡ Convene the Galactic Council ⬡</button></div>
+      <div id="setupScreen">
+        <header class="hm-hero">
+          <div class="hm-kicker"><i></i> Season 01 <span></span> <b id="hm-session">Session 01</b></div>
+          <h1>Faction Draft</h1>
+          <p>Choose your civilization. Claim your destiny. Blame the Speaker.</p>
+          <div class="hm-actions">
+            <button id="launchBtn" class="hm-gold">Convene the Council <i data-symbol="arrow"></i></button>
+            <button id="hm-rehearse" data-open="homeRehearsals"><i data-symbol="play"></i> Rehearsals</button>
+            <button type="button" id="lc-resume" hidden>Resume Live Council</button>
+          </div>
+        </header>
+        <div class="hm-setup">
+          <section class="hm-pool">
+            <div class="hm-heading"><i data-symbol="orbit"></i><h2>Faction Pool</h2><span id="hm-count" aria-live="polite"></span></div>
+            <div class="exp-grid" id="expGrid"></div>
+          </section>
+          <section class="hm-members">
+            <div class="hm-heading"><i data-symbol="crew"></i><h2>Council Members</h2><button data-open="homeCrew">Load crew</button></div>
+            <div class="config-row">
+              <div class="config-box"><label>Players</label><div class="stepper"><button aria-label="Remove player" data-step="players" data-delta="-1">−</button><strong id="playerCount" aria-live="polite">6</strong><button aria-label="Add player" data-step="players" data-delta="1">+</button></div></div>
+              <div class="config-box"><label>Choices per player</label><div class="stepper"><button aria-label="Fewer choices" data-step="perPlayer" data-delta="-1">−</button><strong id="optionCount" aria-live="polite">3</strong><button aria-label="More choices" data-step="perPlayer" data-delta="1">+</button></div></div>
+            </div>
+            <div class="names" id="names"></div>
+          </section>
+          <section class="hm-settings">
+            <div class="hm-heading"><i data-symbol="tune"></i><h2>Session Settings</h2></div>
+            <section id="procession-panel" hidden>
+              <label>Opening ceremony <input type="checkbox" role="switch" id="procession-enabled" checked></label>
+              <label>Cinematic faction reveals <input type="checkbox" role="switch" id="gx-enabled" checked></label>
+            </section>
+            <button data-open="homeRules" id="hm-rules">Collins Mulligan <b></b><i data-symbol="chevron"></i></button>
+            <div class="seedbox"><span>Draft seed</span><code id="seedText"></code><button id="rerollSeed" aria-label="Generate new draft seed" title="Generate new draft seed"><i data-symbol="refresh"></i></button></div>
+            <button id="hm-share" title="Copies a link including the players’ names and draft settings"><i data-symbol="link"></i> Copy draft link</button>
+          </section>
+        </div>
+        <div class="hm-wire">
+          <div class="hm-intel"><div class="incident-orb council-lens" data-mood="intrigued"></div><div><small>Council Intelligence</small><p id="hm-bulletin"></p></div></div>
+          <button id="hm-banana"><img alt="" src="golden-banana.webp"><span><small>Golden Banana</small><b></b></span></button>
+          <button id="hm-gazette"><i data-symbol="paper"></i><span><small>Galactic Gazette</small><b></b></span><i data-symbol="chevron"></i></button>
+        </div>
       </div>
       <div id="stageScreen" class="stage" hidden></div>
     </section>
@@ -73,6 +98,35 @@
   </main>
   <div class="footer">Fan-made draft utility • All hail the speaker • No warranty against Saar</div>
 </div>
+<dialog class="hm-dialog" id="homeRehearsals" aria-labelledby="hm-demo-title">
+ <button class="hm-x" aria-label="Close rehearsals" autofocus>×</button>
+ <small>Simulation suite</small><h2 id="hm-demo-title">Rehearsals</h2>
+ <p>Try a scene without recording a game. Leave names blank to use the crew.</p>
+ <div class="hm-scenes">
+  <button id="procession-rehearse"><i data-symbol="core"></i>Opening</button>
+  <button id="procession-fruit"><i data-symbol="crown"></i>Coronation</button>
+  <button id="procession-moods"><i data-symbol="wave"></i>Council moods</button>
+  <button id="gx-picks"><i data-symbol="crew"></i>Draft picks</button>
+  <button id="gx-demo"><i data-symbol="orbit"></i>Faction reveals</button>
+  <button id="gx-appeal"><i data-symbol="scale"></i>Mulligan</button>
+  <button id="cc-demo"><i data-symbol="spire"></i>Chamber</button>
+  <button id="lc-demo"><i data-symbol="cast"></i>Live Council</button>
+  <button id="rk-demo"><i data-symbol="trophy"></i>Awards</button>
+ </div>
+ <button class="hm-news" id="hm-sample"><i data-symbol="paper"></i> Sample Gazette &amp; documentary <i data-symbol="arrow"></i></button>
+</dialog>
+<dialog class="hm-dialog" id="homeRules" aria-label="Collins Mulligan rules">
+ <button class="hm-x" aria-label="Close house rules">×</button>
+ <div id="mulliganRulesBox" class="mulligan-rules-box"></div>
+ <button class="hm-gold hm-x">Done</button>
+</dialog>
+<dialog class="hm-dialog" id="homeCrew" aria-labelledby="hm-crew-title">
+ <button class="hm-x" aria-label="Close crew selection">×</button>
+ <small>Galactic Archives</small><h2 id="hm-crew-title">Load crew</h2>
+ <p>Choose two to eight players for tonight. Applying this list replaces the names on the table.</p>
+ <div id="hm-roster"></div>
+ <button class="hm-gold" id="hm-apply">Use selected players</button>
+</dialog>
 <div class="modal" id="modal"><div class="modal-card"><button class="modal-close" id="modalClose">×</button><div id="modalBody"></div></div></div>
 <div class="ceremony" id="ceremony" aria-live="assertive"><div class="ceremony-rays"></div><div class="ceremony-inner"><div class="ceremony-prelude" id="ceremonyPrelude">The choice is sealed</div><div class="ceremony-sigil" id="ceremonySigil"></div><div class="ceremony-kicker">Faction Selected</div><div class="ceremony-player" id="ceremonyPlayer"></div><div class="ceremony-name" id="ceremonyName"></div><div class="ceremony-line"></div><div class="ceremony-copy">The galaxy has witnessed your decision</div><button class="ceremony-continue" id="ceremonyContinue" disabled>Continue to Council Intelligence →</button></div></div>
 <div class="council-intel" id="councilIntel" aria-live="polite"><div class="intel-frame"><div class="intel-status"><b>COUNCIL INTELLIGENCE // UNSOLICITED ANALYSIS</b><span class="intel-source" id="intelSource">LOCAL CHAOS ENGINE</span></div><div class="intel-orb council-lens" data-mood="composed"></div><div class="intel-kicker">Behavioral Assessment</div><div class="intel-title">Council Intelligence</div><div class="intel-subject" id="intelSubject"></div><div class="intel-text" id="intelText"></div><div class="intel-achievement" id="intelAchievement" hidden></div><div class="intel-actions"><button class="intel-continue" id="intelContinue" disabled>Summon Next Delegation →</button></div></div></div>
@@ -124,5 +178,6 @@
 <script src="chronicles/film.js"></script>
 <script src="chronicles/chronicler.js"></script>
 <script src="archives/crew.js"></script>
+<script src="home/council.js"></script>
 </body>
 </html>
