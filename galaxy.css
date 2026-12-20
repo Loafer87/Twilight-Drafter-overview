@@ -69,7 +69,7 @@
   .gx-picker{gap:6px;width:100%}
   #galaxy select{min-width:0;flex:1;max-width:none}
   #galaxy [data-next]{width:100%}
-  #galaxy .gx-info{text-align:center;top:52%;width:92%;left:4%;transform:none;max-height:calc(46dvh - 102px);overflow-y:auto;pointer-events:auto;padding:0 2px 5px}
+  #galaxy .gx-info{text-align:center;top:52%;width:92%;left:4%;transform:none;max-height:calc(46dvh - 102px);overflow-y:auto;overflow-x:hidden;pointer-events:auto;padding:0 2px 5px}
   .gx-label{font-size:12px;justify-content:center}
   .gx-player{font-size:18px;margin:1vh 0 .6vh}
   #galaxy h2,#galaxy h2.gx-long,#galaxy.gx-chart h2{font-size:clamp(22px,min(7.6vw,4.35dvh),43px)}
@@ -176,3 +176,14 @@ html:has(#galaxy[open],#mulliganRuling.open,#mulliganAssassination.open){overflo
   #galaxy .gx-script p{font-size:15px}
 }
 
+/* A scaling heading must never grow scrollbars during its entrance. */
+#galaxy .gx-info{box-sizing:border-box;scrollbar-width:thin}
+#galaxy.gx-arrive .gx-info{scrollbar-width:none}
+#galaxy.gx-arrive .gx-info::-webkit-scrollbar{display:none}
+@media(min-width:760px) and (min-aspect-ratio:1001/1000) and (min-height:581px){
+  #galaxy.gx-on-air .gx-info{top:21dvh;transform:none;max-height:64dvh}
+}
+@media(max-width:759px),(max-aspect-ratio:1/1){
+  #galaxy.gx-arrive h2{animation-name:gx-copy}
+  #galaxy .gx-info{overscroll-behavior:contain}
+}
