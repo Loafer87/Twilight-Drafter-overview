@@ -95,7 +95,7 @@ window.GalaxyTable=(()=>{
     const front=['base-0','base-3','pok-6','te-3','base-6','pok-3','base-15','te-2','pok-0'];
     const pool=front.map(id=>factions.find(f=>f.id===id)).concat(factions.filter(f=>f.exp!=='ds'&&!front.includes(f.id)));
     const order=names.map((_,i)=>i);
-    Object.assign(state,{players,names,rehearsing:true,phase:'pick',current:0,selected:null,seed:'practice',picks:[],speakerOrder:order,
+    Object.assign(state,{players,names,rehearsing:true,phase:'pick',current:0,selected:null,seed:newSeed(),picks:[],speakerOrder:order,
       assignments:order.map(i=>({playerIdx:i,pos:i,speaker:i===0,chosen:null,options:[]})),factionDeck:pool,councilSessionId:null});
     CouncilMulligan.clear();councilObserverReset();
     document.body.classList.add('drafting');

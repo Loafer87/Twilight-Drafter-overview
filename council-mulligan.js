@@ -1,49 +1,38 @@
 /* Collins Mulligan: undo UI + Council-context rollback for erased picks. */
 (function(){
   const PICK_TRACES=new Map(),pending=new Map();
-  let afterDenial=null;
+  let rulingTimer,voiceTimer;
   let latestVerdictTrace=null;
   const mulliganUsedByPlayer=new Set();
   const mulliganPenaltyByPlayer=new Map();
   const RULES_KEY='ti4-collins-mulligan-rules-v1';
-  const mulliganRules={dropOrder:false,dropFaction:false};
-
+  const mulliganRules={dropOrder:false,dropFaction:false,mode:'chaos',weights:Tribunal.weights()};
   function loadMulliganRules(){
-    try{
-      const saved=JSON.parse(localStorage.getItem(RULES_KEY)||'null');
-      if(saved&&typeof saved==='object'){mulliganRules.dropOrder=Boolean(saved.dropOrder);mulliganRules.dropFaction=Boolean(saved.dropFaction)}
-    }catch(e){}
-    try{
-      const p=new URLSearchParams(location.search);
-      if(p.has('cmOrder'))mulliganRules.dropOrder=p.get('cmOrder')==='1';
-      if(p.has('cmFaction'))mulliganRules.dropFaction=p.get('cmFaction')==='1';
-    }catch(e){}
+    let saved={};
+    try{saved=JSON.parse(localStorage.getItem(RULES_KEY)||'{}')||{}}catch{}
+    const p=new URLSearchParams(location.search);
+    mulliganRules.dropOrder=p.has('cmOrder')?p.get('cmOrder')==='1':Boolean(saved.dropOrder);
+    mulliganRules.dropFaction=p.has('cmFaction')?p.get('cmFaction')==='1':Boolean(saved.dropFaction);
+    const mode=p.get('cmMode')||(p.has('cmOrder')||p.has('cmFaction')?'classic':saved.mode);
+    mulliganRules.mode=Tribunal.modes.includes(mode)?mode:mulliganRules.dropOrder||mulliganRules.dropFaction?'classic':'chaos';
+    mulliganRules.weights=Tribunal.weights(p.has('cmOdds')?p.get('cmOdds').split(','):saved.weights);
   }
-  function saveMulliganRules(){try{localStorage.setItem(RULES_KEY,JSON.stringify(mulliganRules))}catch(e){}}
-  function mulliganRuleSummary(){
-    const active=[];if(mulliganRules.dropOrder)active.push('drop one draft position');if(mulliganRules.dropFaction)active.push('burn rejected faction');
-    return active.length?active.join(' + '):'no optional penalties';
-  }
+  function saveMulliganRules(){try{localStorage.setItem(RULES_KEY,JSON.stringify(mulliganRules))}catch{}}
   function renderMulliganRules(){
     const host=document.querySelector('#setupScreen .panel:nth-child(2)');if(!host)return;
     let box=document.querySelector('#mulliganRulesBox');
     if(!box){
       box=document.createElement('div');box.id='mulliganRulesBox';box.className='mulligan-rules-box';
-      const seed=host.querySelector('.seedbox');if(seed)host.insertBefore(box,seed);else host.appendChild(box);
+      host.insertBefore(box,host.querySelector('.seedbox'));
     }
-    box.innerHTML=`<div class="mulligan-rules-head"><div><span>Optional House Rules</span><b>Collins Mulligan Penalties</b></div><small>Each switch is independent. Second Mulligan assassination protocol remains mandatory.</small></div>
-      <label class="mulligan-rule-toggle"><input type="checkbox" id="mulliganDropOrder" ${mulliganRules.dropOrder?'checked':''}><span class="mulligan-switch" aria-hidden="true"></span><span><b>Drop in draft order</b><small>The Mulligan user drops one position. The next delegation drafts first.</small></span></label>
-      <label class="mulligan-rule-toggle"><input type="checkbox" id="mulliganDropFaction" ${mulliganRules.dropFaction?'checked':''}><span class="mulligan-switch" aria-hidden="true"></span><span><b>Drop one faction</b><small>The faction they just rejected is burned from their hand. A player is never reduced below one option.</small></span></label>`;
-    const order=box.querySelector('#mulliganDropOrder'),faction=box.querySelector('#mulliganDropFaction');
-    if(order)order.onchange=()=>{mulliganRules.dropOrder=order.checked;saveMulliganRules()};
-    if(faction)faction.onchange=()=>{mulliganRules.dropFaction=faction.checked;saveMulliganRules()};
+    Tribunal.setup(box,mulliganRules,saveMulliganRules);
   }
   function syncDraftUrlRules(){
     if(typeof draftUrl!=='function')return;
     const baseDraftUrl=draftUrl;
     draftUrl=function(){
       const raw=baseDraftUrl();
-      try{const u=new URL(raw);u.searchParams.set('cmOrder',mulliganRules.dropOrder?'1':'0');u.searchParams.set('cmFaction',mulliganRules.dropFaction?'1':'0');return u.toString()}catch(e){return raw}
+      try{const u=new URL(raw);u.searchParams.set('cmOrder',mulliganRules.dropOrder?'1':'0');u.searchParams.set('cmFaction',mulliganRules.dropFaction?'1':'0');u.searchParams.set('cmMode',mulliganRules.mode);u.searchParams.set('cmOdds',mulliganRules.weights.join(','));return u.toString()}catch(e){return raw}
     };
   }
   function syncSessionOrder(){
@@ -62,6 +51,20 @@
     const details=[];let idx=state.assignments.findIndex(a=>a.playerIdx===target.playerIdx);if(idx<0)return details;
     state.assignments.forEach((a,i)=>{if(typeof a.speaker!=='boolean')a.speaker=state.speakerOrder?.[0]===a.playerIdx||i===0});
     const assignment=state.assignments[idx];
+    if(mulliganRules.mode!=='classic'){
+      const c=Tribunal.roll(mulliganRules,rngFrom(state.seed+'|ruling|'+target.playerIdx));
+      const p=Tribunal.sentence(c,assignment.options.length,idx,state.assignments.length);
+      Tribunal.release(assignment,p);
+      state.assignments.splice(idx,1);state.assignments.splice(p.to,0,assignment);
+      state.assignments.forEach((a,i)=>a.pos=i);
+      if(p.to===idx){
+        const n=Tribunal.deal(assignment).length;
+        if(n<p.size)p.details[0]=n+' fresh choices · pool limit';
+      }
+      mulliganPenaltyByPlayer.set(String(target.playerIdx),p);
+      if(!state.rehearsing){syncSessionOrder();Tribunal.record()}
+      return p;
+    }
     if(mulliganRules.dropFaction){
       const before=assignment.options.length;
       if(before>1&&assignment.options.some(f=>f.name===target.faction)){
@@ -80,8 +83,10 @@
     }
     const penalty={used:true,dropOrder:Boolean(mulliganRules.dropOrder&&idx<state.assignments.length-1),dropFaction:Boolean(mulliganRules.dropFaction&&details.some(x=>x.endsWith(' burned'))),burnedFaction:details.find(x=>x.endsWith(' burned'))?.replace(/ burned$/,'')||null,details:[...details]};
     mulliganPenaltyByPlayer.set(String(target.playerIdx),penalty);
-    if(!state.rehearsing)syncSessionOrder();
-    return details;
+    Object.assign(penalty,{id:'classic',title:'Classic',rejected:[target.faction]});
+    assignment.tribunal=penalty;
+    if(!state.rehearsing){syncSessionOrder();Tribunal.record()}
+    return penalty;
   }
 
   function clean(value){return String(value||'').replace(/\s+/g,' ').trim()}
@@ -110,19 +115,24 @@
     window.__councilMulliganPauseImpatience=true;
     try{if(typeof councilImpatienceClear==='function')councilImpatienceClear({hide:true,stopVoice:false})}catch(e){}
   }
-  function resumeImpatienceAfterMulligan(){
+  function resumeDraft(){
+    clearTimeout(voiceTimer);
+    window.CouncilGalaxy?.fade();councilStopVoice();
+    if(!window.__councilMulliganPauseImpatience)return;
     window.__councilMulliganPauseImpatience=false;
-    try{if(state?.phase==='pick'&&typeof councilImpatienceStart==='function')councilImpatienceStart()}catch(e){}
+    $('#stageScreen').inert=false;
+    councilObserverState().turn=null;
+    const a=state.assignments[state.current];
+    if(a.tribunal?.forced){
+      state.selected=a.options[0].name;
+      confirmSelection();
+    }else renderPick();
   }
   function closeMulliganRuling(){
-    const el=document.querySelector('#mulliganRuling');el?.classList.remove('open');
-    window.CouncilGalaxy?.fade();councilStopVoice();
-    if(el?.dataset.practice!=='true'&&window.__councilMulliganPauseImpatience){
-      window.__councilMulliganPauseImpatience=false;
-      $('#stageScreen').inert=false;
-      councilObserverState().turn=null;
-      renderPick();
-    }
+    const el=$('#mulliganRuling');
+    if(el.querySelector('button').disabled)return;
+    el.classList.remove('open');
+    resumeDraft();
   }
   function ensureMulliganRulingUi(){
     if(!document.querySelector('#councilMulliganRulingStyle')){
@@ -142,8 +152,8 @@
     let el=document.querySelector('#mulliganRuling');
     if(!el){
       el=document.createElement('div');el.id='mulliganRuling';el.className='mulligan-ruling';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');
-      el.innerHTML=`<div class="mulligan-ruling-card"><div class="council-lens incident-orb" data-mood="irritated" role="img" aria-label="Council irritated"></div><div class="mulligan-ruling-code">Council tribunal</div><div class="gx-evidence"></div><div class="mulligan-ruling-title">Collins Mulligan Approved</div><div class="mulligan-ruling-text" id="mulliganRulingText"></div><div class="mulligan-ruling-consequences" id="mulliganRulingConsequences"></div><button type="button">Accept Consequences →</button></div>`;document.body.appendChild(el);
-      el.querySelector('button').onclick=()=>closeMulliganRuling();
+      el.innerHTML=`<div class="mulligan-ruling-card"><div class="tr-dial"><div class="tr-wheel"></div><div class="council-lens incident-orb" data-mood="irritated"></div></div><div class="tr-shards" aria-hidden="true"></div><div class="mulligan-ruling-code">Council tribunal</div><div class="gx-evidence"></div><div class="mulligan-ruling-title">Collins Mulligan Approved</div><div class="mulligan-ruling-text" id="mulliganRulingText"></div><div class="mulligan-ruling-consequences" id="mulliganRulingConsequences"></div><button type="button">Accept Consequences →</button></div>`;document.body.appendChild(el);
+
     }
     return el;
   }
@@ -168,17 +178,48 @@
     const speech=`Collins Mulligan approved. ${body} ${spoken.join(' ')}`;
     return{body,bits,speech};
   }
-  function showMulliganRuling(target,penalty,practice=false){
-    const el=ensureMulliganRulingUi(),copy=mulliganRulingCopy(target,penalty),text=el.querySelector('#mulliganRulingText'),list=el.querySelector('#mulliganRulingConsequences');
+  function showMulliganRuling(target,p,practice=false){
+    const el=ensureMulliganRulingUi(),wheel=mulliganRules.mode!=='classic';
+    const get=s=>el.querySelector(s),button=get('button'),title=get('.mulligan-ruling-title');
+    button.onclick=closeMulliganRuling;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const delay=wheel&&!reduced?2950:0;
+    const mood=p.id==='divine'||p.id==='force'||!practice&&councilPressure()>=4?'unstable':'irritated';
+    const copy=wheel?{body:target.player+', '+p.line+(practice?'':Tribunal.precedent(target.player)),
+      bits:p.details}:mulliganRulingCopy(target,p);
+    if(wheel){
+      const cases=Tribunal.odds(mulliganRules),c=cases.find(x=>x.id===p.id);
+      const dial=get('.tr-dial');
+      dial.style.setProperty('--wheel','conic-gradient('+cases.map(x=>x.color+' '+x.start*360+'deg '+x.end*360+'deg').join(',')+')');
+      dial.style.setProperty('--turn',(1440-(c.start+c.end)*180)+'deg');
+      dial.style.setProperty('--glow',c.color);
+      copy.speech=p.title+'. '+copy.body+' '+p.details.join('. ').replace('→', 'to').replaceAll('·','.');
+      get('.tr-shards').innerHTML=p.rejected.map((name,i)=>{
+        const f=factions.find(x=>x.name===name);
+        const face=f?.portrait?.url?'<img src="'+councilUiEsc(f.portrait.url)+'" alt="">':councilUiEsc(initials(name));
+        return '<span style="--i:'+i+'">'+Array.from({length:8},(_,j)=>'<i style="--j:'+j+';--x:'+((j%2?1:-1)*(20+j*6))+'px">'+face+'</i>').join('')+'</span>';
+      }).join('');
+    }
     el.dataset.practice=String(practice);
-    el.querySelector('.mulligan-ruling-code').textContent=practice?'Rehearsal  ·  Case CM-01':'Council tribunal  ·  Case CM-01';
-    el.querySelector('.gx-evidence').textContent=target.faction;
+    el.classList.toggle('tr-active',wheel);el.classList.toggle('tr-spinning',Boolean(delay));
+    get('.mulligan-ruling-code').textContent=(practice?'Rehearsal':'Collins Tribunal')+'  ·  '+mulliganRules.mode;
+    get('.gx-evidence').textContent=wheel?'':target.faction;
+    title.textContent=delay?'Deliberating…':'Collins Mulligan Approved';
+    get('#mulliganRulingText').textContent='';
+    get('#mulliganRulingConsequences').innerHTML='';
     window.CouncilGalaxy?.tribunal(false);
-    if(text)text.textContent=copy.body;if(list)list.innerHTML=copy.bits.map(x=>`<div>${councilUiEsc(x)}</div>`).join('');
-    el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),100);
-    const mood=!practice&&councilPressure()>=4?'unstable':'irritated';
-    window.CouncilLens.set(el.querySelector('.incident-orb'),mood);
-    if(councilVoiceEnabled)setTimeout(()=>{if(el.classList.contains('open'))councilSpeak(copy.speech,'pick',null,null,null,null,'',mood)},160);
+    window.CouncilLens.set(get('.incident-orb'),mood);
+    button.disabled=Boolean(delay);button.textContent=practice?'Return to setup':p.forced?'Reveal assignment ›':'Accept consequences ›';
+    el.classList.add('open');el.scrollTop=0;
+    function reveal(){
+      el.classList.remove('tr-spinning');
+      if(wheel)title.textContent=p.title;
+      get('#mulliganRulingText').textContent=copy.body;
+      get('#mulliganRulingConsequences').innerHTML=copy.bits.map(x=>'<div>'+councilUiEsc(x)+'</div>').join('');
+      button.disabled=false;button.focus({preventScroll:true});
+      if(councilVoiceEnabled)voiceTimer=setTimeout(()=>councilSpeak(copy.speech,'pick',null,null,null,null,'',mood),100);
+    }
+    if(delay)rulingTimer=setTimeout(reveal,delay);else reveal();
   }
   function ensureAssassinationUi(){
     if(!document.querySelector('#councilMulliganAssassinationStyle')){
@@ -202,54 +243,55 @@
     if(!el){
       el=document.createElement('div');el.id='mulliganAssassination';el.className='mulligan-assassination';el.setAttribute('role','alertdialog');el.setAttribute('aria-modal','true');el.innerHTML=`<div class="mulligan-assassination-card"><div class="council-lens incident-orb" data-mood="unstable" role="img" aria-label="Council unstable"></div><div class="mulligan-assassination-code">COUNCIL ERROR // CM-02</div><div class="mulligan-assassination-title">Second Mulligan Detected</div><div class="mulligan-assassination-text" id="mulliganAssassinationText"></div><div class="mulligan-assassination-kill" id="mulliganAssassinationKill"></div><button type="button">Continue as Next of Kin →</button></div>`;document.body.appendChild(el);
       el.querySelector('button').onclick=()=>{
-        el.classList.remove('open');window.CouncilGalaxy?.fade();councilStopVoice();
-        $('#stageScreen').inert=false;
-        if(afterDenial){const done=afterDenial;afterDenial=null;window.__councilMulliganPauseImpatience=false;done()}
-        else resumeImpatienceAfterMulligan();
+        el.classList.remove('open');resumeDraft();
       };
     }
     return el;
   }
-  function assassinationCopy(target){
-    const player=target?.player||'Delegate',faction=target?.faction?` for ${target.faction}`:'';
-    const body=`${player}. No. The Council already granted you one Collins Mulligan. You have now attempted to reverse causality${faction} AGAIN. This is no longer indecision. This is an unauthorized attack on linear time. Your draft privileges are revoked, your chair has been marked vacant, and an intern is already measuring it for your replacement.`;
-    const kill='CORRECTION PROTOCOL ACTIVE // ASSASSIN EN ROUTE // APPEAL DENIED IN ADVANCE';
-    const speech=`Council error C M zero two. Second Mulligan detected. ${body} Correction protocol active. Assassin en route. Appeal denied in advance. Please remain where you are. Running only makes the paperwork funnier.`;
-    return{body,kill,speech};
-  }
-  function assassinateSecondMulligan(target){
-    if(typeof councilStopVoice==='function')councilStopVoice();
-    pauseImpatienceForMulligan();window.CouncilGalaxy?.tribunal(true);
-    const el=ensureAssassinationUi(),copy=el.querySelector('#mulliganAssassinationText'),kill=el.querySelector('#mulliganAssassinationKill'),lines=assassinationCopy(target);
-    if(copy)copy.textContent=lines.body;
-    if(kill)kill.textContent=lines.kill;
-    el.classList.add('open');setTimeout(()=>el.querySelector('button')?.focus({preventScroll:true}),120);
-    if(typeof councilSpeak==='function'&&typeof councilVoiceEnabled!=='undefined'&&councilVoiceEnabled){
-      setTimeout(()=>{if(el.classList.contains('open'))councilSpeak(lines.speech,'pick',null,null,null,null,'','unstable')},180);
-    }
+  function assassinateSecondMulligan(target,a){
+    const p=a.tribunal;
+    const rejected=[...new Set([...p.rejected,...a.options.map(f=>f.name)])];
+    Object.assign(p,{second:true,forced:true,size:1,rejected});
+    Tribunal.release(a,p,'second');
+    Tribunal.deal(a);
+    Tribunal.record();
+    window.CouncilGalaxy?.tribunal(true);
+    const el=ensureAssassinationUi();
+    const body=target.player+'. You were warned. Your appeal has been denied. Your next of kin has inherited a fleet of our choosing.';
+    el.querySelector('#mulliganAssassinationText').textContent=body;
+    el.querySelector('#mulliganAssassinationKill').textContent='Achievement unlocked · Died on This Hill';
+    el.classList.add('open');el.querySelector('button').focus({preventScroll:true});
+    if(councilVoiceEnabled)voiceTimer=setTimeout(()=>councilSpeak('Second Mulligan detected. Assassin dispatched. '+body+' Achievement unlocked. Died on This Hill.','pick',null,null,null,null,'','unstable'),150);
   }
   // The button belongs to one specific turn. A stale click can never reach
   // through the handoff and revoke a different player's choice.
   function bind(button,a,locked=null,leave=null){
     if(!button||!a)return;
     const position=state.current,owner=playerName(a.playerIdx),key=String(a.playerIdx);
-    button.title=owner+' · '+mulliganRuleSummary();
-    button.setAttribute('aria-label','Collins Mulligan for '+owner);
+    const second=mulliganUsedByPlayer.has(key);
+    if(a.tribunal?.forced){button.hidden=true;button.disabled=true;return}
+    if(second){
+      button.textContent='Appeal the Council’s decision';
+      button.classList.add('tr-danger');
+    }
+    if(!locked&&mulliganRules.mode!=='classic'){
+      button.hidden=false;button.disabled=false;
+    }
+    button.title=owner+' · '+mulliganRules.mode;
+    button.setAttribute('aria-label',(second?'Second appeal for ':'Collins Mulligan for ')+owner);
     button.onclick=()=>{
-      const f=locked?.faction||a.options.find(f=>f.name===state.selected);
-      const valid=()=>state.phase==='pick'&&state.current===position&&state.assignments[position]===a&&
+      const whole=mulliganRules.mode!=='classic'&&!locked&&!state.selected;
+      const f=locked?.faction||a.options.find(f=>f.name===state.selected)||(whole?a.options[0]:null);
+      const valid=()=>second===mulliganUsedByPlayer.has(key)&&!a.tribunal?.forced&&state.phase==='pick'&&state.current===position&&state.assignments[position]===a&&
         !window.__councilMulliganPauseImpatience&&f&&
         (locked?state.picks.at(-1)===locked&&locked.playerIdx===a.playerIdx&&a.chosen===f:
-          !a.chosen&&state.selected===f.name&&a.options.includes(f)&&state.picks.length===position);
+          !a.chosen&&(whole?!state.selected:state.selected===f.name)&&a.options.includes(f)&&state.picks.length===position);
       if(!valid()||button.disabled)return;
       const target={playerIdx:a.playerIdx,player:owner,faction:f.name};
       const perform=()=>{
         if(!valid())return;
-        const denied=mulliganUsedByPlayer.has(key);
         pauseImpatienceForMulligan();
-        const resume=leave?.(denied);
-        if(denied&&locked)afterDenial=resume;
-        if(denied){$('#stageScreen').inert=true;assassinateSecondMulligan(target);return}
+        leave?.();councilStopVoice();
         if(locked){
           state.picks.pop();
           // Keep any deferred player's hand reserved when order penalties stack.
@@ -257,32 +299,43 @@
           if(!state.rehearsing)councilForgetPick(locked.memoryId);
           a.chosen=null;
         }
-        if(!state.rehearsing)councilObserverUndo({playerIdx:a.playerIdx,faction:f},'collins-mulligan');
+        if(!whole&&!state.rehearsing)councilObserverUndo({playerIdx:a.playerIdx,faction:f},'collins-mulligan');
+        if(second){
+          state.selected=null;$('#stageScreen').inert=true;
+          assassinateSecondMulligan(target,a);return;
+        }
         mulliganUsedByPlayer.add(key);
         applyMulliganPenalties(target);
         state.selected=null;
         $('#stageScreen').inert=true;
         showMulliganRuling(target,mulliganPenaltyByPlayer.get(key));
       };
-      if(locked){perform();return}
+      if(locked&&!second&&mulliganRules.mode==='classic'){perform();return}
       // Changing the highlighted card is free. Confirm before spending a
       // house-rule appeal on a provisional selection.
       const box=document.createElement('dialog');
       box.className='gx-confirm';
       box.innerHTML='<small>Collins Mulligan</small><h2></h2><p></p><button>Keep choosing</button> <button>Call Mulligan</button>';
-      box.querySelector('h2').textContent=owner+' · '+f.name;
-      box.querySelector('p').textContent=mulliganUsedByPlayer.has(key)
-        ?'You already used your Mulligan. A second appeal triggers Council protocol.'
-         :'You can switch cards for free. Calling a Mulligan spends your one appeal.'+
+      const wheel=mulliganRules.mode!=='classic';
+      box.querySelector('h2').textContent=second?'You are about to make a historically significant mistake.':owner+' · '+(wheel?'Surrender the entire hand?':f.name);
+      box.querySelector('p').textContent=second
+        ?owner+', the assassination protocol will assign you a random faction. No further appeals.'
+        :wheel?'All '+a.options.length+' current options go back into the pool. The '+mulliganRules.mode+' wheel may move you back, change your hand size or assign your faction.':
+        'You can switch cards for free. Calling a Mulligan spends your one appeal.'+
           (mulliganRules.dropFaction&&a.options.length>1?' You lose this faction.':'')+
           (mulliganRules.dropOrder&&position<state.players-1?' You move back one place.':'');
+      const go=box.querySelector('button:last-child');
+      if(second)box.classList.add('tr-danger');
+      go.textContent=second?'Proceed anyway':wheel?'Spin the wheel':'Call Mulligan';
+      box.querySelector('button').textContent=locked?'Keep my faction':'Keep choosing';
       box.querySelector('button').onclick=()=>box.close();
-      box.querySelector('button:last-child').onclick=()=>{box.close();perform()};
+      go.onclick=()=>{box.close();perform()};
       box.onclose=()=>box.remove();
       document.body.append(box);box.showModal();
     };
   }
   function clear(){
+    clearTimeout(rulingTimer);clearTimeout(voiceTimer);
     mulliganUsedByPlayer.clear();mulliganPenaltyByPlayer.clear();PICK_TRACES.clear();
     latestVerdictTrace=null;pending.clear();window.__councilMulliganPauseImpatience=false;
   }
@@ -292,11 +345,14 @@
   councilContext=function(a,f){
     const ctx=baseCouncilContextForMulligan(a,f),penalty=mulliganPenaltyByPlayer.get(String(a?.playerIdx));
     if(penalty)ctx.collinsMulligan={...penalty};
+    ctx.rejectedReturn=Tribunal.returns(a,f);
+    if(ctx.rejectedReturn)ctx.councilMood='intrigued';
     return ctx;
   };
 
   const baseRemote=councilRemoteReaction;
   councilRemoteReaction=async function(ctx){
+    if(ctx?.rejectedReturn)return {...ctx.rejectedReturn,source:'local'};
     const verdict=ctx?.mode==='verdict';
     if(!verdict&&ctx?.mode&&ctx.mode!=='pick')return baseRemote(ctx);
     const id=verdict?'verdict':councilEventId(ctx),ticket={};
@@ -333,8 +389,11 @@
   const rehearse=$('#gx-appeal');
   if(rehearse)rehearse.onclick=()=>{
     if(state.phase!=='setup')return;
-    showMulliganRuling({player:document.querySelector('#names input')?.value.trim()||'Chris',faction:'The Arborec'},
-      {dropFaction:mulliganRules.dropFaction,burnedFaction:'The Barony of Letnev',dropOrder:mulliganRules.dropOrder},true);
+    const n=state.perPlayer,old=expFactions().slice(0,n).map(f=>f.name);
+    const p=mulliganRules.mode==='classic'
+      ?{dropFaction:mulliganRules.dropFaction&&n>1,burnedFaction:old[0],dropOrder:mulliganRules.dropOrder}
+      :{...Tribunal.sentence(Tribunal.roll(mulliganRules),n,0,state.players),rejected:old};
+    showMulliganRuling({player:document.querySelector('#names input')?.value.trim()||'Chris',faction:old[0]},p,true);
   };
-  loadMulliganRules();saveMulliganRules();renderMulliganRules();syncDraftUrlRules();
+  loadMulliganRules();renderMulliganRules();syncDraftUrlRules();
 })();

@@ -33,7 +33,7 @@ function rig(names){
   context.councilAchievementSpeech=a=>a.title;
   const run=s=>vm.runInContext(s,context);
   for(const name of ['data','core','council-ai','council-memory','council-host','council-ui-dynamic','council-lore',
-      'draft','council-archive','council-context','council-personality','council-lens','council-impatience','council-observer','procession','council-admin','council-mulligan','council-achievement-polish','galaxy-profiles','galaxy'])
+      'draft','council-archive','council-context','council-personality','council-lens','council-impatience','council-observer','procession','council-admin','tribunal','council-mulligan','council-achievement-polish','galaxy-profiles','galaxy'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'),context,{filename:name+'.js'});
   run("state.seed='council-test'");
   return {run,node,click:id=>node(id).onclick(),frame:()=>node('.pc-frame').innerHTML};
@@ -68,10 +68,11 @@ test('a full offline draft keeps timers stopped through each reveal, including a
   assert.equal(node('#stageScreen').inert,false);
 });
 
-async function seating(order=false,burn=false){
+async function seating(order=false,burn=false,mode="classic"){
   const fixture=rig(['Alpha','Beta','Gamma']);
   const {node,run,click}=fixture;
-  for(const [id,value] of [['#mulliganDropOrder',order],['#mulliganDropFaction',burn]]){
+  click('#tr-'+mode);
+  if(mode==='classic')for(const [id,value] of [['#mulliganDropOrder',order],['#mulliganDropFaction',burn]]){
     node(id).checked=value;node(id).onchange();
   }
   run('begin()');await Promise.resolve();click('[data-exit]');click('[data-next]');
@@ -119,13 +120,23 @@ for(const drop of [false,true])for(const burn of [false,true]){
     }
   });
 }
-test('second appeal is denied, preserves the lock, and waits for acknowledgement',async()=>{
-  const {run,click,lock}=await seating();
+test('second appeal waits for consent, replaces the lock once and files the achievement',async()=>{
+  const {run,click,lock,handoff}=await seating();
   lock();click('[data-appeal]');click('button');
   lock();click('[data-appeal]');
   assert.equal(run('state.current'),0);assert.equal(run('state.picks.length'),1);
   assert.equal(run('councilImpatience'),null);
+  const old=run('state.picks[0].faction.name');
+  click('button:last-child');
+  assert.equal(run('state.picks.length'),0);
+  assert.equal(run('councilLoadStore().events.length'),0);
   click('button');
+  assert.equal(run('state.picks.length'),1);
+  assert.notEqual(run('state.picks[0].faction.name'),old);
+  assert.equal(run('councilLoadStore().events.length'),1);
+  assert.equal(run('councilHistoryFor(playerName(state.picks[0].playerIdx)).achievements.some(a=>a.title==="Died on This Hill")'),true);
+  assert.equal(run('councilImpatience'),null);
+  handoff();
   assert.equal(run('state.current'),1);
   assert.equal(run('councilImpatience.timers[0]'),30000);
 });
@@ -141,3 +152,76 @@ test('the final player can appeal before the chamber without dropping below the 
   assert.equal(run('councilLoadStore().events.length'),3);
 });
 
+
+function forceWheel(f,i){
+  const {node}=f;
+  node('#tr-w'+i).value=100;node('#tr-w'+i).onchange();
+  for(let j=0;j<7;j++)if(i!==j){
+    node('#tr-w'+j).value=0;node('#tr-w'+j).onchange();
+  }
+}
+for(const [i,id,n,pos] of [[0,'fee',2,0],[1,'drop',3,1],[2,'gross',2,1],[3,'exile',3,2],[4,'force',1,0],[5,'mercy',3,0],[6,'divine',4,0]]){
+  test('full draft after '+id+' returns rejected cards, preserves speaker and draws fresh',async()=>{
+    const f=await seating(false,false,'chaos'),{run,click,lock,handoff}=f;
+    forceWheel(f,i);
+    run('const owner=state.assignments[0], old=owner.options.slice()');
+    if(i%2){lock();click('[data-appeal]')}else click('#undoBtn');
+    click('button:last-child');
+    assert.equal(run('owner.tribunal.id'),id);
+    assert.equal(run('owner.pos'),pos);
+    assert.equal(run('owner.speaker'),true);
+    assert.equal(run('councilImpatience'),null);
+    assert.equal(run('state.picks.length'),0);
+    assert.equal(run('old.every(f=>state.factionDeck.includes(f))'),true);
+    click('button');
+    for(let j=0;j<3;j++){
+      if(j===pos){
+        assert.equal(run('owner.options.length'),n);
+        assert.equal(run('owner.options.some(f=>old.includes(f))'),false);
+      }
+      if(i!==4||j)lock();
+      assert.equal(run('state.picks.length'),j+1);
+      assert.equal(run('councilImpatience'),null);
+      handoff();
+    }
+    assert.equal(run('state.phase'),'final');
+    assert.equal(run('new Set([...state.picks.map(p=>p.faction),...state.factionDeck]).size'),30);
+    assert.equal(run('councilCurrentSession().players[owner.pos].tribunal.id'),id);
+    assert.equal(run('councilLoadStore().events.length'),3);
+    assert.equal(run('Tribunal.history(councilCurrentSession().players[owner.pos].profileId).games'),0);
+  });
+}
+test('weights match standard odds and exclude both rewards in Merciless',async()=>{
+  const {run}=await seating(false,false,'chaos');
+  assert.equal(run("Tribunal.odds({mode:'chaos'}).map(c=>c.chance*100).join()"),'25,20,20,10,10,10,5');
+  assert.equal(run("Tribunal.odds({mode:'merciless'}).map(c=>c.id).join()"),'fee,drop,gross,exile,force');
+  assert.equal(run("Tribunal.roll({mode:'merciless',weights:[0,0,0,0,0,0,10]},()=>.999).id"),'force');
+});
+test('three successive exiles leave a legal hand, final player stays last when already there',async()=>{
+  const f=await seating(false,false,'chaos'),{run,click,lock,handoff}=f;
+  forceWheel(f,3);
+  for(let i=0;i<3;i++){
+    click('#undoBtn');click('button:last-child');click('button');
+    assert.equal(run('state.assignments[0].options.length'),3);
+  }
+  for(let i=0;i<3;i++){lock();handoff()}
+  assert.equal(run('state.phase'),'final');
+  assert.equal(run('councilCurrentSession().players.every(p=>p.tribunal.id==="exile")'),true);
+  assert.equal(run("Tribunal.sentence(Tribunal.cases[3],1,2,3).to"),2);
+});
+test('rejected return, recorded win and result correction are tied to the original profiles',async()=>{
+  const f=await seating(false,false,'chaos'),{run,click,lock,handoff}=f;
+  forceWheel(f,5);click('#undoBtn');click('button:last-child');click('button');
+  lock();run('const back=state.factionDeck.findIndex(f=>state.assignments[0].tribunal.rejected.includes(f.name));state.factionDeck.unshift(state.factionDeck.splice(back,1)[0])');
+  handoff();
+  assert.match(run('councilContext(state.assignments[1],state.assignments[1].options[0]).rejectedReturn.text'),/threw them away/);
+  lock();handoff();lock();handoff();
+  run('councilPushSharedBanana=()=>{};const sess=councilCurrentSession(),pid=sess.players[0].profileId; councilCompleteSession(sess.id,{winnerId:sess.players[1].profileId})');
+  assert.match(run('Tribunal.precedent(sess.players[0].name)'),/won with/);
+  assert.equal(run('Tribunal.history(pid).clemency'),1);
+  assert.equal(run('Tribunal.history(pid).wins'),0);
+  run('councilCompleteSession(sess.id,{winnerId:pid})');
+  assert.equal(run('Tribunal.history(pid).wins'),1);
+  assert.equal(run('Tribunal.history(pid).games'),1);
+  assert.doesNotMatch(run('Tribunal.precedent(sess.players[0].name)'),/won with/);
+});

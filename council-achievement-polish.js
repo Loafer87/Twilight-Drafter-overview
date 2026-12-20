@@ -4,6 +4,7 @@
 // without touching Council API timing, draft state, memory, or undo behavior.
 
 councilAchievementFor=function(ctx,afterHistory){
+  if(ctx.collinsMulligan?.second)return Tribunal.award;
   const count=afterHistory.factions[ctx.faction]||0;
 
   if(count>=3)return{
