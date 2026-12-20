@@ -6,12 +6,20 @@ window.GalaxyTable=(()=>{
     clearTimeout(resizeTimer);
     resizeTimer=setTimeout(()=>redraw?.(),175);
   });
+  // Wide pick cards have less vertical room than the archive. Keep eyes,
+  // helmets and the lower-set silhouettes in the visible part of each crop.
+  const wideFocus={
+    base:[37,9,7,17,9,8,9,10,3,6,55,38,11,6,8,9,14],
+    pok:[12,12,9,6,9,9,45],
+    te:[6,10,13,12,23,35]
+  };
   function card(f){
-    const p=GalaxyProfiles.of(f);
+    const p=GalaxyProfiles.of(f),focus=wideFocus[f.exp]?.[Number(f.id.split('-')[1])];
+    const position=f.portrait?.position||'50% 20%';
     return `<article class="faction-card gt-choice" style="--ink:${p.tint}" data-faction="${esc(f.name)}">
       <div class="gt-window">
         <canvas aria-hidden="true"></canvas>
-        ${f.portrait?.url?`<img class="gt-portrait" alt="" decoding="async" src="${esc(f.portrait.url)}" style="object-position:${esc(f.portrait.position||'50% 20%')}" />`:''}
+        ${f.portrait?.url?`<img class="gt-portrait" alt="" decoding="async" src="${esc(f.portrait.url)}" style="--portrait-position:${esc(position)};--wide-position:${focus==null?esc(position):'50% '+focus+'%'}" />`:''}
         <small>${esc(E[f.exp].short)}</small><span class="gt-check" aria-hidden="true">✓</span>
       </div>
       <div class="gt-caption">

@@ -22,7 +22,8 @@ test('all official pick cards preserve the original archive portrait and its foc
   for(const f of official){
     const markup=render(f,{complete:true,naturalWidth:600});
     assert.ok(markup.includes('src="'+f.portrait.url+'"'));
-    assert.ok(markup.includes('object-position:'+f.portrait.position));
+    assert.ok(markup.includes('--portrait-position:'+f.portrait.position));
+    assert.match(markup,/--wide-position:50% [0-9]+%/);
   }
   assert.deepEqual(painted,[]);
 });
