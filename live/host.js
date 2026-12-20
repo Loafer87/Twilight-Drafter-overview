@@ -88,7 +88,9 @@ window.LiveCouncil=(()=>{
       const item=I.feed(g,air?.writing,nextAir-Date.now());
       const label=get('.lc-feed small'),claim=get('.lc-feed p'),review=get('#lc-review-now');
       if(label.textContent!==item.label)label.textContent=item.label;
-      if(claim.textContent!==item.claim)claim.textContent=item.claim;
+      const privateCase=item.entry?.status==='pending'&&(g.review||get('#lc-pair').classList.contains?.('paired'));
+      const text=privateCase?'Awaiting a private ruling from the host.':item.claim;
+      if(claim.textContent!==text)claim.textContent=text;
       review.hidden=!item.review;
       review.onclick=item.review?()=>log(item.entry):null;
     }
@@ -105,6 +107,14 @@ window.LiveCouncil=(()=>{
       clearTimeout(airTimer);air.audio?.abort();air=null;councilStopVoice();overlay.hidden=true;
       get('.lc-shell').inert=false;controls();
     }
+    function reviewAll(enabled){
+      g.review=enabled;
+      if(g.review){
+        if(air?.writing?.status==='queued')stopAir();
+        g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
+      }
+      persist();controls();
+    }
     function settings(){
       panelFor('settings',`<small>Host controls</small><h2>Council behaviour</h2>
         <label><input type="checkbox" id="lc-review" ${g.review?'checked':''}> Review all reports before airing</label>
@@ -115,14 +125,7 @@ window.LiveCouncil=(()=>{
         <label>Minimum time between interruptions<select id="lc-pace">${[15,30,60,120].map(n=>`<option value="${n}" ${g.pace===n?'selected':''}>${n} seconds</option>`).join('')}</select></label>
         <label>Unsolicited commentary<select id="lc-asides">${[0,15,30,60].map(n=>`<option value="${n}" ${g.asides===n?'selected':''}>${n?'Every '+n+' minutes':'Off'}</option>`).join('')}</select></label>
         <button id="lc-sample">Hear a table update</button>`);
-      get('#lc-review').onchange=e=>{
-        g.review=e.target.checked;
-        if(g.review){
-          if(air?.writing?.status==='queued')stopAir();
-          g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
-        }
-        persist();controls();
-      };
+      get('#lc-review').onchange=e=>reviewAll(e.target.checked);
       get('#lc-ai').onchange=e=>{g.ai=e.target.checked;cache(g)};
       get('#lc-speech').onchange=()=>councilToggleVoice();
       get('#lc-pace').onchange=e=>{g.pace=+e.target.value;cache(g)};
@@ -311,7 +314,7 @@ window.LiveCouncil=(()=>{
     dialog.querySelectorAll('[data-step-round]').forEach(b=>b.onclick=()=>{
       g.round=Math.max(1,Math.min(99,g.round+Number(b.dataset.stepRound)));scores();persist();
     });
-    const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,
+    const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,reviewAll,controls,
       online:()=>online&&!closed&&!closing,
       live:()=>({quiet:g.quiet,review:g.review,ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
         broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
@@ -331,13 +334,8 @@ window.LiveCouncil=(()=>{
           if(c.key==='pace'&&[15,30,60,120].includes(c.value))g.pace=c.value;
           else if(c.key==='asides'&&[0,15,30,60].includes(c.value)){g.asides=c.value;nextAside=Date.now()+g.asides*60000}
           else if(c.key==='ai')g.ai=!g.ai;
-          else if(c.key==='review'){
-            g.review=!g.review;
-            if(g.review){
-              if(air?.writing?.status==='queued')stopAir();
-              g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
-            }
-          }else return false;
+          else if(c.key==='review'){reviewAll(!g.review);return true}
+          else return false;
           persist();controls();return true;
         }
         if(c.op==='finish'&&!air){conclude();return true}

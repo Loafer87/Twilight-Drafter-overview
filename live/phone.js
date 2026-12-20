@@ -73,6 +73,7 @@
       if(s.winner==='')html+='<p>Choose a winner to resolve the tie.</p>';
       else if(s.final[+s.winner]<Math.max(...s.final))html+='<p>Confirm a lower-scoring winner on the TV.</p>';
       if(s.log.length)html+='</section><small>Confirm for Archives</small>'+reports()+'<section>';
+      if(s.waiting)html+='<p>'+s.waiting+' waiting. Return to the live table to review before closing reports.</p>';
     }else if(s.title&&s.title!==title)html+='<p>'+esc(s.title)+'</p>';
     return html+'<p>'+esc(s.notice)+'</p><div class="buttons">'+s.buttons.map(([key,label])=>
       button(label,{op:'stage',key,label,slide:s.slide},['play','open','seal','next','gazette'].includes(key)?'primary':'','',

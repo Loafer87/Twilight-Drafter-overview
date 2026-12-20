@@ -49,7 +49,7 @@ window.CouncilConsole=(()=>{
     else control(c.key).click();
     return true;
   }
-  function attach({g,button,popup,panel,panelFor,live,run,online}){
+  function attach({g,button,popup,panel,panelFor,live,run,online,reviewAll,controls}){
     const L=CouncilLink;
     let current=null;
     const inPanel=()=>popup.open&&popup.dataset.name==='pair';
@@ -58,6 +58,7 @@ window.CouncilConsole=(()=>{
       if(h){clearTimeout(h.timer);h.link.call('revoke').catch(()=>{})}
       button.textContent='Pair phone';button.classList.remove('paired');
       get('#host-unlink')?.remove();
+      if(h?.ok)controls();
       if(inPanel()){
         if(message)panelFor('pair','<h2>Phone disconnected</h2><p>'+message+'</p>');
         else popup.close();
@@ -68,13 +69,15 @@ window.CouncilConsole=(()=>{
       const base={practice:g.practice,table:g.room.slice(-5).toUpperCase(),round:g.round,
         players:g.roster.map((p,i)=>({name:p.name,faction:p.faction,vp:g.vp[i],tint:get('#lc-p'+i).closest('.lc-seat').style.getPropertyValue('--tint')}))};
       const {root,state}=theatre();
-      if(root&&!get('#host-unlink')){
+      if(root&&!root.querySelector('#host-unlink')){
+        get('#host-unlink')?.remove();
         const b=document.createElement('button');b.id='host-unlink';b.textContent='Disconnect phone';b.onclick=cancel;root.append(b);
       }
       if(!state&&popup.open&&!inPanel())return {...base,phase:'blocked'};
       const data=state||{phase:'live',...live(),voice:councilVoiceEnabled,music:musicOn,
         voiceVolume:+get('#voiceVolume')?.value,musicVolume:+get('#musicVolume')?.value};
       if(!state||state.phase==='sheet'){
+        data.waiting=g.log.filter(e=>['queued','pending'].includes(e.status)).length;
         data.log=g.log.map((e,i)=>({i,status:e.status,number:e.number,round:e.round,
           claim:CouncilIncidents.classify(e,g).claim,confirmed:!!e.confirmed,
           note:['queued','pending'].includes(e.status)?e.note:undefined})).filter(e=>state?e.status==='aired':e.status!=='dismissed');
@@ -108,7 +111,10 @@ window.CouncilConsole=(()=>{
         if(current!==h)return;
         h.last=screen;
         if(d.approved){
-          h.ok=true;button.textContent='Host paired';button.classList.add('paired');
+          h.ok=true;
+          if(button.textContent!=='Host paired'){
+            button.textContent='Host paired';button.classList.add('paired');controls();
+          }
           if(d.pending&&h.receipt?.ack!==d.id){
             let applied=false;
             try{
@@ -122,12 +128,19 @@ window.CouncilConsole=(()=>{
           h.pin=d.pin;
           panelFor('pair','<small>Private host request</small><h2>Check your phone</h2><strong id="host-pin"></strong><p>Approve only if these six digits match your phone. This grants control of the table, voting and awards.</p><button class="lc-hot" id="host-yes">Approve phone</button> <button id="host-no">Decline</button>');
           panel.querySelector('strong').textContent=h.pin;
+          panel.querySelector('#host-yes').insertAdjacentHTML('beforebegin','<label style="margin-bottom:18px"><input id="host-review" type="checkbox"> Hold every report for private review</label>');
+          const review=panel.querySelector('#host-review');
+          review.checked=g.review;
           panel.querySelector('#host-no').onclick=()=>stop();
           panel.querySelector('#host-yes').onclick=async e=>{
             e.target.disabled=true;
             try{
               await h.link.call('approve',{pin:h.pin});
-              if(current===h){h.ok=true;popup.close()}
+              if(current===h){
+                h.ok=true;button.textContent='Host paired';button.classList.add('paired');
+                if(review.checked!==g.review)reviewAll(review.checked);else controls();
+                popup.close();
+              }
             }catch{if(current===h)stop('Pair again to retry approval.')}
           };
         }

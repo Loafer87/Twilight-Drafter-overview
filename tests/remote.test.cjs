@@ -1,0 +1,58 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const source=name=>fs.readFileSync(path.join(__dirname,'..','live',name+'.js'),'utf8');
+function transport(){
+  const ctx={crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,atob,btoa};
+  ctx.window=ctx;vm.runInNewContext(source('link'),ctx);return ctx.CouncilLink;
+}
+test('both devices can read a session snapshot and a large queue of notes',async()=>{
+  const L=transport(),id=L.random(16),key=L.secret(),tv=L.link(id,L.random(32),key),phone=L.link(id,L.random(32),key);
+  const plain=JSON.stringify({note:'⚔'.repeat(42000)});
+  const box=await tv.seal(plain,'screen');
+  assert.ok(!box.includes('⚔'));
+  assert.equal(JSON.stringify(await phone.unseal(box,'screen')),plain);
+  const command=JSON.stringify({phase:'live',op:'step',delta:1,i:2,before:4});
+  const message=await phone.seal(command,'case-1');
+  assert.equal(JSON.stringify(await tv.unseal(message,'case-1')),command);
+  await assert.rejects(tv.unseal(message,'case-2'));
+  await assert.rejects(tv.unseal(message,'screen'));
+});
+test('pairing fits a QR on the protected host URL',()=>{
+  const L=transport(),ctx={};ctx.window=ctx;vm.runInNewContext(source('qr'),ctx);
+  const url='https://twilight-drafter-overview-git-featur-48250f-josh-3828s-projects.vercel.app/remote#'+L.random(16)+'.'+L.secret();
+  assert.match(ctx.CouncilQR(url),/^<svg/);
+});
+function table(){
+  const elements=new Map();
+  const el=k=>{
+    if(!elements.has(k))elements.set(k,{dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},
+      querySelector:s=>el(k+' '+s),querySelectorAll:()=>[],setAttribute(){},showModal(){this.open=true},close(){this.open=false}});
+    return elements.get(k);
+  };
+  let remote;
+  const g={practice:true,room:'table',host:'tv-only',form:'report',calls:[],vp:[0,1],round:1,started:Date.now(),pace:30,asides:0,quiet:true,
+    roster:[{name:'A',faction:'First'},{name:'B',faction:'Second'}],
+    log:[{seat:1,number:1,kind:5,note:'Test report',status:'queued',round:1}]};
+  const env={console,AbortSignal,councilEscape:String,CouncilQR:()=>'',CouncilLens:{set(){}},CouncilConsole:{attach:r=>{remote=r}},
+    document:{createElement:()=>el('root'),body:{append(){}}},$:el,sessionStorage:{getItem:()=>JSON.stringify(g),setItem(){}},
+    factions:[],setInterval(){},setTimeout(){},clearTimeout(){},toggleFullscreen(){},fetch:async()=>({ok:true,json:async()=>({})})};
+  env.window=env;vm.createContext(env);
+  for(const file of ['incidents','host'])vm.runInContext(source(file),env);
+  el('#lc-resume').onclick();
+  return {...remote,feed:el("root .lc-feed p")};
+}
+test('private review holds the queue, masks the pending feed and keeps dismissal out of confirmation',()=>{
+  const {g,run,reviewAll,feed}=table();
+  reviewAll(true);assert.match(feed.textContent,/private ruling/);
+  assert.equal(g.log[0].status,'pending');
+  const c={op:'dismiss',i:0,number:1,status:'queued'};
+  assert.equal(run(c),false);
+  assert.equal(run({...c,status:'pending'}),true);
+  assert.equal(g.log[0].note,'');
+  assert.equal(run({...c,status:'dismissed',op:'verify',before:false}),false);
+});
+test('stale commands, mismatched cases, invalid values and out of range seats are ignored',()=>{
+  const {run}=table();
+  for(const cmd of [{op:'step',i:0,delta:1,before:1},{op:'step',i:2,delta:1,before:0},
+    {op:'step',i:'round',delta:3,before:1},{op:'dismiss',i:0,number:3,status:'queued'},
+    {op:'setting',key:'pace',before:30,value:0},{op:'close'},{op:'stop',before:null}])assert.equal(run(cmd),false);
+});
