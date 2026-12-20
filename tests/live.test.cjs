@@ -101,7 +101,7 @@ test('queued reports show the automatic delay, pause state or imminent airing',(
  g.quiet=false;
  assert.match(I.feed(g,null,0).label,/Airing shortly/);
 });
-async function rehearsal({mute=false,repeat=false,unavailable=false}={}){
+async function rehearsal({mute=false,repeat=false,unavailable=false,auto=false}={}){
  const elements=new Map(),spoken=[],jobs=new Map(),pending=[];
  function el(id){
   if(!elements.has(id))elements.set(id,{dataset:{},classList:{toggle(){},add(){this.visible=true},remove(){this.visible=false}},
@@ -111,19 +111,32 @@ async function rehearsal({mute=false,repeat=false,unavailable=false}={}){
  const report={number:1,seat:1,other:null,kind:5,note:'An hour to trade a commodity.'};
  const g={...game(),practice:true,room:'test',form:'test',host:'test',calls:[],ai:true,pace:30,asides:0,started:Date.now()};
  if(repeat)g.log.push({...report,status:'aired',number:0});
- I.merge(g,[report]);
+ g.fullChaos=auto;
+ if(!auto)I.merge(g,[report]);
+ let tick,statement;
  const env={console,AbortController,AbortSignal,CouncilIncidents:I,councilEscape:v=>v,
   CouncilLens:{set(){}},CouncilQR:()=>'',factions:[],toggleFullscreen(){},councilStopVoice(){},
   document:{createElement:()=>el('root'),body:{append(){}}},$:el,
-  sessionStorage:{getItem:()=>JSON.stringify(g),setItem(){}},setInterval(){},
+  sessionStorage:{getItem:()=>JSON.stringify(g),setItem(){}},setInterval(fn){tick=fn},
   setTimeout(fn,delay){jobs.set(delay,fn);return delay},clearTimeout(id){jobs.delete(id)},
-  fetch:async url=>({ok:true,json:async()=>url==='test'?{reports:[]}:{line:'B, we have been waiting for hours.'}}),
+  fetch:async (url,options)=>{
+    if(url==='/api/council-live')statement=JSON.parse(options.body).statement;
+    return {ok:true,json:async()=>url==='/api/council-live'?{line:'B, we have been waiting for hours.'}:{reports:auto?[report]:[]}};
+  },
   councilVoiceEnabled:!mute,councilFetchSpeechBytes:async()=>unavailable?null:new ArrayBuffer(1),
   councilSpeak(text,mode,end,start){spoken.push({text,mode});start();pending.push(end)}};
  env.window=env;
  vm.runInNewContext(load('live/host.js'),env);
  el('#lc-resume').onclick();
  const get=s=>el('root '+s);
+ if(auto){
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get('#lc-review-now').hidden,true);
+  tick();tick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(statement,report.note);
+  return {spoken};
+ }
  assert.equal(get('#lc-review-now').hidden,false);
  get('#lc-review-now').onclick();
  assert.match(get('.lc-popup section').innerHTML,/An hour to trade/);
@@ -134,6 +147,10 @@ async function rehearsal({mute=false,repeat=false,unavailable=false}={}){
  await new Promise(resolve=>setImmediate(resolve));
  return {spoken,jobs,pending,badge:get('.lc-override b').classList,dismiss:get('.lc-override button').onclick};
 }
+test('a new written grievance automatically reaches the AI and speaks once without host approval in Full Chaos',async()=>{
+ const {spoken}=await rehearsal({auto:true});
+ assert.deepEqual(spoken,[{text:'B, we have been waiting for hours.',mode:'pick'}]);
+});
 test('live rehearsal speaks the unlock in achievement mode after the roast finishes',async()=>{
  const r=await rehearsal();
  assert.equal(r.badge.visible,false);

@@ -62,12 +62,18 @@ window.CouncilIncidents=(()=>{
     return 'This report was held for host review.';
   }
   function elapsed(ms){return pad(Math.max(0,Math.floor(ms/3600000)))+':'+pad(Math.max(0,Math.floor(ms/60000)%60))}
+  function holds(g,item){
+    return !!g.review||item.kind===7|| (!!item.note&&g.fullChaos!==true);
+  }
+  function waitingNotes(g){
+    return g.log.filter(e=>e.status==='pending'&&e.note&&e.kind!==7);
+  }
   function merge(g,incoming){
     const added=[];
     for(const item of incoming){
       if(item.number<=g.after)continue;
       g.after=item.number;
-      const entry={...item,round:g.round,status:g.review||item.note||item.kind===7?'pending':'queued'};
+      const entry={...item,round:g.round,status:holds(g,item)?'pending':'queued'};
       g.log.push(entry);added.push(entry);
     }
     return added;
@@ -82,5 +88,5 @@ window.CouncilIncidents=(()=>{
       ${filed.map(e=>`<p><b>R${e.round} · ${esc(classify(e,s.live).claim)}</b> · ${e.status==='aired'?'Aired':'Unreviewed'}${e.award?' · '+esc(e.award):''}
         ${e.note?'<br>Report · '+esc(e.note):''}${e.line?'<br>'+esc(e.line):''}</p>`).join('')}</details>`;
   }
-  return {types,classify,mood,aside,elapsed,merge,summary,feed,reviewReason};
+  return {types,classify,mood,aside,elapsed,merge,summary,feed,reviewReason,holds,waitingNotes};
 })();

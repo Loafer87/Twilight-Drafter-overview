@@ -29,6 +29,8 @@ window.LiveCouncil=(()=>{
       ticks:past?.ticks||[],review:false,pace:30,quiet:false,ai:past?.ai!==false,asides:0});
   }
   function open(g,resume=false){
+    g.review=!!g.review;
+    g.fullChaos=!g.review&&g.fullChaos===true;
     g.adaptive??=true;g.bulletins??=true;g.fxVolume??=55;
     const director=window.CouncilDirector?.open(g);
     const signal=window.CouncilSignal?.open(g,director);
@@ -112,25 +114,54 @@ window.LiveCouncil=(()=>{
       clearTimeout(airTimer);air.audio?.abort();air=null;councilStopVoice();overlay.hidden=true;
       get('.lc-shell').inert=false;controls();
     }
+    function updateHolds(){
+      if(air?.writing?.status==='queued'&&I.holds(g,air.writing))stopAir();
+      for(const e of g.log)if(e.status==='queued'&&I.holds(g,e))e.status='pending';
+      persist();controls();
+    }
     function reviewAll(enabled){
       g.review=enabled;
-      if(g.review){
-        if(air?.writing?.status==='queued')stopAir();
-        g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');
-      }
-      persist();controls();
+      if(enabled)g.fullChaos=false;
+      updateHolds();
+    }
+    function chaos(enabled){
+      if(g.review)return false;
+      g.fullChaos=enabled;
+      updateHolds();return true;
+    }
+    // Older statements were filed under private review. Include them only on
+    // a separate host action, and only if the set shown is still current.
+    const waitingKey=()=>I.waitingNotes(g).map(e=>e.number).join(',');
+    function queueNotes(key){
+      if(!g.fullChaos||g.review||!key||key!==waitingKey()||air?.writing)return false;
+      for(const e of I.waitingNotes(g))e.status='queued';
+      persist();controls();return true;
     }
     function settings(){
       panelFor('settings',`<small>Host controls</small><h2>Council behaviour</h2>
         <label><input type="checkbox" id="lc-review" ${g.review?'checked':''}> Review all reports before airing</label>
-        <p>Short reports air automatically by default. Written statements and emergency rulings always wait in the incident log.</p>
+        <label><input type="checkbox" id="lc-chaos"> <b>Full Chaos Mode</b></label>
+        <p id="lc-chaos-help"></p>
+        <button id="lc-queue-notes" class="lc-hot" hidden></button>
         <label><input type="checkbox" id="lc-ai" ${g.ai?'checked':''}> AI commentary</label>
-        <p>Airing sends the incident, named players and any approved statement to the Council service for a joke. Turn this off for scripted lines.</p>
+        <p>With AI on, airing sends names and statements to the Council service for a roast. With AI off, scripted lines ignore the text.</p>
         <label><input type="checkbox" id="lc-speech" ${councilVoiceEnabled?'checked':''}> AI voice</label>
         <label>Minimum time between interruptions<select id="lc-pace">${[15,30,60,120].map(n=>`<option value="${n}" ${g.pace===n?'selected':''}>${n} seconds</option>`).join('')}</select></label>
         <label>Unsolicited commentary<select id="lc-asides">${[0,15,30,60].map(n=>`<option value="${n}" ${g.asides===n?'selected':''}>${n?'Every '+n+' minutes':'Off'}</option>`).join('')}</select></label>
         <button id="lc-sample">Hear a table update</button>`);
-      get('#lc-review').onchange=e=>reviewAll(e.target.checked);
+      const mode=get('#lc-chaos'),batch=get('#lc-queue-notes');
+      function syncMode(){
+        mode.disabled=g.review;mode.checked=g.fullChaos;
+        get('#lc-chaos-help').textContent=g.review?'Turn off Review all reports to allow automatic airing.':
+          'Full Chaos automatically airs new written grievances for this table. Emergency rulings still need approval.';
+        const key=waitingKey(),count=I.waitingNotes(g).length;
+        batch.hidden=!g.fullChaos||!count;
+        batch.textContent='Queue '+count+' waiting comment'+(count===1?'':'s');
+        batch.onclick=()=>{queueNotes(key);syncMode()};
+      }
+      syncMode();
+      get('#lc-review').onchange=e=>{reviewAll(e.target.checked);syncMode()};
+      mode.onchange=e=>{chaos(e.target.checked);syncMode()};
       get('#lc-ai').onchange=e=>{g.ai=e.target.checked;cache(g)};
       get('#lc-speech').onchange=()=>councilToggleVoice();
       get('#lc-pace').onchange=e=>{g.pace=+e.target.value;cache(g)};
@@ -341,13 +372,15 @@ window.LiveCouncil=(()=>{
     const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,reviewAll,controls,
       mute:()=>{if(air?.mute){air.audio?.abort();air.mute()}},
       online:()=>online&&!closed&&!closing,
-      live:()=>({quiet:g.quiet,review:g.review,ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
+      live:()=>({quiet:g.quiet,review:g.review,fullChaos:g.fullChaos,waitingNotes:waitingKey(),ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
         adaptive:g.adaptive,bulletins:g.bulletins,fxVolume:g.fxVolume,fxStatus:signal?.status(),level:director?.level(),
         grudges:director?.grudges().map(({a,b})=>[a,b]),cooling:Date.now()<nuclearReady,
         alert:air?.style,
         broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
       run(c){
         if(!isOpen()||closing||finale||popup.open)return false;
+        if(c.op==='queueNotes')return queueNotes(c.key);
+        if(c.op==='setting'&&c.key==='fullChaos'&&c.before===g.fullChaos)return chaos(!g.fullChaos);
         if(c.op==='stop'&&air&&air.id===c.before){stopAir();return true}
         if(c.op==='pad'&&!air&&signal?.valid(c.key)&&Date.now()>=fxReady&&g.fxVolume){
           fxReady=Date.now()+650;signal.sound(c.key);return true;
@@ -403,7 +436,11 @@ window.LiveCouncil=(()=>{
   try{
     const g=JSON.parse(sessionStorage.getItem(key));
     if(g?.room&&(g.finish||!g.expires||Date.parse(g.expires)>Date.now())){
-      resume.hidden=false;resume.onclick=()=>{if(!live)open(g,true)};
+      resume.hidden=false;resume.onclick=()=>{
+        if(live)return;
+        try{ensureAudio()}catch{}
+        open(g,true);
+      };
     }
   }catch{}
   return {start};

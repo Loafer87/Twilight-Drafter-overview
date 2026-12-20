@@ -43,12 +43,18 @@
   }
   function settings(){
     const toggle=(key,label)=>'<label>'+label+button(s[key]?'On':'Off',{op:'setting',key,before:s[key]},s[key]?'primary':'',label+(s[key]?' on':' off'))+'</label>';
+    const waiting=s.waitingNotes?s.waitingNotes.split(',').length:0;
     const audio=(key,title)=>'<label>'+title+button(s[key]?'On':'Off',{op:key,before:s[key]},s[key]?'primary':'',title+(s[key]?' on':' off'))+'</label>'+
       '<label>'+title+' <output>'+s[key+'Volume']+'%</output><input type="range" aria-label="'+title+' volume" min="'+(key==='music'?5:50)+'" max="'+(key==='music'?100:150)+'" step="5" data-key="'+key+'Volume" value="'+s[key+'Volume']+'"></label>';
     return '<section><small>TV audio</small>'+audio('voice','Council voice')+audio('music','Music')+toggle('adaptive','Dynamic soundtrack')+
       '<p>'+(!s.music?'Turn on music to hear the score.':s.adaptive?'Score · '+['Opening','Escalation','Endgame'][s.level]:'Original score')+'</p></section>'+
-      '<section><small>House rules</small>'+toggle('review','Review all reports')+toggle('bulletins','News & rivalry alerts')+toggle('ai','AI commentary')+
-      '<p>When AI is on, airing a report sends player names and any approved statement to the Council service.</p>'+
+      '<section><small>House rules</small>'+toggle('review','Review all reports')+
+      (typeof s.fullChaos==='boolean'?(s.review?'<p>Turn off Review all reports to enable Full Chaos Mode.</p>':
+        toggle('fullChaos','Full Chaos Mode')+
+        '<p>Automatically air new written grievances for this table. Emergency rulings still need approval.</p>'+
+        (s.fullChaos&&waiting?button('Queue '+waiting+' waiting comment'+(waiting===1?'':'s'),{op:'queueNotes',key:s.waitingNotes},'primary','',!!s.air):'')):'')+
+      toggle('bulletins','News & rivalry alerts')+toggle('ai','AI commentary')+
+      '<p>With AI on, airing sends names and statements to the Council service for a roast. With AI off, scripted lines ignore the text.</p>'+
       options('Time between interruptions','pace',[15,30,60,120].map(x=>[x,x+' sec']))+
       options('Unsolicited commentary','asides',[[0,'Off'],[15,'15 min'],[30,'30 min'],[60,'60 min']])+'</section>';
   }
