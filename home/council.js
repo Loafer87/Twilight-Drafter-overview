@@ -32,12 +32,14 @@
  tool('#musicBtn','music','Music');tool('#voiceBtn','wave','AI voice');tool('#gt-mix','tune','Volume');tool('#tvBtn','tv','TV mode');
  function updateSound(){
    $('#musicBtn').setAttribute('aria-pressed',String(musicOn));
+   $('#musicBtn').setAttribute('aria-label','Soundtrack');
+   $('#voiceBtn').setAttribute('aria-label','AI voice');
    $('#musicBtn').dataset.caption=musicOn?'Music on':'Music off';
    $('#voiceBtn').dataset.caption=councilVoiceEnabled?'Voice on':'Voice off';
  }
  for(const id of ['#musicBtn','#voiceBtn'])new MutationObserver(updateSound).observe($(id),{childList:true});
  updateSound();
- const focusArt={base:['The Embers of Muaat',26],pok:['The Mahact Gene-Sorcerers',17],te:['The Crimson Rebellion',23]};
+ const focusArt={base:['The Embers of Muaat',17],pok:['The Mahact Gene-Sorcerers',10],te:['The Crimson Rebellion',13]};
  function paintPool(){
    $('#hm-count').textContent=expFactions().length+' factions';
    for(const el of $$('#expGrid button')){
@@ -76,7 +78,7 @@
    'The Council has prepared a seating chart and six separate apologies.',
    'A reminder that “trust me” is not a binding agreement.'
  ];
- let quip=Math.floor(Math.random()*splash.length);
+ const quip=Math.floor(Math.random()*splash.length);
  function dispatch(){
    const book=councilLoadStore(),games=CrewLedger.build(book).games;
    const holder=councilBananaHolder(book),last=games.at(-1);
@@ -87,7 +89,7 @@
  }
  function roster(){
    const book=councilLoadStore(),list=CrewLedger.build(book).players;
-   const current=state.names.map(n=>councilFindProfile(book,n)?.id).filter(Boolean);
+   const current=state.names.map(n=>councilFindProfile(book,n)?.id).filter(id=>list.some(p=>p.id===id));
    const buttons=$('#hm-roster'),apply=$('#hm-apply');
    buttons.replaceChildren();
    const selected=new Set(current.length?current:list.slice(0,Math.min(state.players,8)).map(p=>p.id));
@@ -141,6 +143,7 @@
  new MutationObserver(()=>{if(!$('#setupScreen').hidden)dispatch()}).observe($('#setupScreen'),{attributes:true,attributeFilter:['hidden']});
  window.addEventListener('storage',e=>{if(e.key===COUNCIL_STORE_KEY)dispatch()});
  window.addEventListener('crew-sync',dispatch);
+ window.addEventListener('council-crown',dispatch);
  window.addEventListener('focus',dispatch);
  paintPool();seats();house();dispatch();
 })();

@@ -7,7 +7,7 @@ body:not(.drafting),.hm-dialog{
 body:not(.drafting){background:linear-gradient(180deg,#03051088,#040912ae 52%,#050813d9),url(../galaxy-sky.webp) center/cover fixed;color:var(--hm-ink)}
 body:not(.drafting) :is(#space,.aurora){display:none}
 body:not(.drafting) .shell{position:relative;width:var(--hm-width);padding:0 0 1em}
-body:not(.drafting) .shell>.topbar{height:var(--hm-nav);padding:0;flex-direction:row;gap:12px}
+body:not(.drafting) .shell>.topbar{height:var(--hm-nav);padding:0;flex-direction:row;align-items:center;gap:12px}
 body:not(.drafting) .topbar:before{position:absolute;content:"";inset:0 calc(50% - 50vw);background:#030913ea;border-bottom:1px solid var(--hm-rule);z-index:-1}
 .brand-mini svg{width:2.5em;vertical-align:middle}
 body:not(.drafting) .brand-mini{display:flex;align-items:center;font:700 clamp(15px,1.28vw,29px)/1 Cinzel,serif;letter-spacing:.01em;color:var(--hm-ink);white-space:nowrap}
@@ -23,7 +23,7 @@ body:not(.drafting) .tools button:before{content:"";width:clamp(18px,1.25vw,30px
 body:not(.drafting) .tools :is(#voiceBtn,#musicBtn):after{content:attr(data-caption);font:650 clamp(14px,1vw,23px) Rajdhani,sans-serif;text-transform:none}
 body:not(.drafting) .tools button:is(:hover,[aria-pressed=true]){color:var(--hm-gold)!important}
 body:not(.drafting) .tools #tvBtn{order:3;border-left:1px solid var(--hm-rule);border-radius:0;padding-left:1.35vw}
-body:not(.drafting) .tools :is(#shareBtn,.voice-volume-control,.music-volume-control){display:none}
+body:not(.drafting) .tools #shareBtn,body:not(.drafting) .tools :is(.voice-volume-control,.music-volume-control){display:none}
 body:not(.drafting) .tools.gt-mixing :is(.voice-volume-control,.music-volume-control){position:absolute;display:flex;justify-content:space-between;top:calc(100% + 9px);right:0;width:270px;max-width:88vw;height:48px;background:#0a1020;color:#e8e5df;font:600 16px Rajdhani,sans-serif;text-transform:none;letter-spacing:0;border-radius:4px;opacity:1;box-shadow:0 14px 30px #0006}
 body:not(.drafting) .tools.gt-mixing .voice-volume-control{top:calc(100% + 56px)}
 body:not(.drafting) .tools.gt-mixing input{width:58%}
@@ -62,7 +62,7 @@ body:has(#setupView.active) .footer{display:none}
 .hm-heading>button:hover{text-decoration:underline}
 #setupScreen .exp-grid{display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);gap:.51em;flex:1}
 #setupScreen .exp{padding:.46em 2.25em .46em 30%;min-height:3.55em;isolation:isolate;border-radius:5px;box-shadow:none;background:#101526b8;display:flex;flex-direction:column;justify-content:center;border-color:#bbc9e333}
-#setupScreen .exp:before{content:"";position:absolute;inset:0 48% 0 0;z-index:-1;background-image:var(--cover),url(../galaxy-sky.webp);background-position:center var(--focus);background-size:cover;mask-image:linear-gradient(90deg,#000 14%,#000b 36%,transparent 98%)}
+#setupScreen .exp:before{content:"";position:absolute;inset:0 57% 0 0;z-index:-1;background-image:var(--cover),url(../galaxy-sky.webp);background-position:center var(--focus);background-size:cover;mask-image:linear-gradient(90deg,#000 24%,#000d 44%,transparent 89%)}
 #setupScreen .exp.on{border-color:#e8c78b5e;background:linear-gradient(110deg,#212437ee,#121824c9)}
 #setupScreen .exp:not(.on){color:#a7b2c4;background:#080f1c85}
 #setupScreen .exp:not(.on):before{filter:grayscale(.65);opacity:.7}
@@ -153,6 +153,26 @@ body:has(.hm-dialog[open]){overflow:hidden}
  .hm-wire{gap:1.6vw}
  .hm-wire button{padding-left:1.5vw;gap:.85em}
 }
+@media(min-width:1001px) and (min-aspect-ratio:8/5){
+ body:not(.drafting){--hm-type:clamp(16px,1.92vh,26px);--hm-nav:clamp(54px,7.7vh,108px)}
+ body:not(.drafting) .shell{padding-bottom:0}
+ #setupScreen .hm-hero{min-height:clamp(232px,35vh,570px);padding:2.6vh 0}
+ #setupScreen .hm-hero p{font-size:1.1em}
+ #setupScreen .hm-actions{margin-top:2.75vh}
+ #setupScreen .hm-setup{padding:1.05em 0 1.14em}
+ #setupScreen .hm-heading{margin-bottom:.72em}
+ #setupScreen .hm-wire{padding:1em 0 .55em}
+ #setupScreen .hm-hero:before{background-position:center 46%}
+}
+@media(min-width:1001px) and (max-height:770px){
+ #setupScreen .hm-hero{min-height:33.8vh}
+ #setupScreen .hm-actions{margin-top:1.05em}
+ #setupScreen .exp{min-height:3.25em}
+ #setupScreen .name-wrap{min-height:2.7em}
+ #setupScreen .stepper button{height:2.4em}
+ #setupScreen #procession-panel label,#setupScreen :is(#hm-rules,.seedbox){min-height:2.7em}
+ #setupScreen .hm-wire{padding:.64em 0}
+}
 @media(max-width:1000px){
  .hm-setup{grid-template-columns:1fr 1.1fr;row-gap:1.8em}
  .hm-setup>.hm-members{padding-right:0!important;padding-left:2.4vw}
@@ -202,7 +222,8 @@ body:has(.hm-dialog[open]){overflow:hidden}
  body:not(.drafting) .tools button:not(#shareBtn){min-width:clamp(29px,8.5vw,40px);padding:2px}
  body:not(.drafting) .shell>.nav button{font-size:clamp(12px,3.65vw,16px);letter-spacing:0;white-space:normal;line-height:1}
  #setupScreen .hm-hero{min-height:270px;justify-content:end;padding:85px 0 1.6em}
- #setupScreen .hm-hero:before{background-image:linear-gradient(0deg,#030815 0%,#05091699 39%,transparent 80%),linear-gradient(90deg,#03050c8a,transparent 74%),url(capital.webp);background-position:74% center;background-size:cover;inset:0 calc(50% - 50vw) 0}
+ #setupScreen .hm-hero:before{background-image:linear-gradient(0deg,#030815 0%,#0509169c 42%,transparent 74%),linear-gradient(90deg,#03050c8a,transparent 74%),url(capital.webp);background-position:59% top;background-size:100% 100%,100% 100%,auto 85%;background-repeat:no-repeat;inset:0 calc(50% - 50vw) 0}
+ .hm-heading>button{padding:.55em .9em .55em .2em}
  #setupScreen .hm-hero h1{font-size:clamp(36px,10.5vw,56px);margin:.27em 0 .2em}
  #setupScreen .hm-hero p{max-width:92%;text-wrap:pretty}
  #setupScreen .hm-hero :is(p,h1,.hm-kicker){text-shadow:0 2px 5px #04030c,0 2px 16px #04030c}

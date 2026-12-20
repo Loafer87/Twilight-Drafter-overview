@@ -83,6 +83,7 @@ async function councilSyncSharedBanana(){
   const local=shared.holderName?councilFindProfile(store,shared.holderName):null;
   store.meta.bananaHolderId=local?.id||null;store.meta.bananaAnchorHolderId=local?.id||null;store.meta.bananaAnchorAt=shared.updatedAt?Math.max(0,Date.parse(shared.updatedAt)||Date.now()):Date.now();
   councilSaveStore(store);
+  if(typeof window.dispatchEvent==='function')window.dispatchEvent(new Event('council-crown'));
   try{if(document?.querySelector?.('#historyView.active')&&typeof councilRenderArchive==='function')councilRenderArchive()}catch(e){}
   return shared;
 }
