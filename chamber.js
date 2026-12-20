@@ -151,7 +151,8 @@ window.CouncilChamber=(()=>{
       <footer><div><button id="cc-galaxy">Galaxy briefing</button><button id="copyRoster">Copy roster</button>
         ${trial?'':'<button id="copyLinkFinal">Copy draft link</button>'}</div>
         <div>${trial&&done?'<button id="cc-next-night">Preview next opening</button>':''}<button id="newDraft">${trial?'End rehearsal':'New draft'}</button>
-        <button id="sessionCloseBtn" class="cc-primary">${trial?done?'Change sample result':'Rehearse result':done?'Edit game result':'Record game result'} ›</button></div></footer></section>`;
+        ${done?'':'<button id="cc-live" class="cc-primary">Start Live Council ›</button>'}
+        <button id="sessionCloseBtn" class="${done?'cc-primary':''}">${trial?done?'Change sample result':'Rehearse result':done?'Edit game result':'Record game result'} ›</button></div></footer></section>`;
     stage.querySelectorAll?.('[data-cc-seat]').forEach(b=>{
       b.onclick=()=>{stop();openFaction(rows[Number(b.dataset.ccSeat)].f.name)};
       const img=b.querySelector('img');
@@ -171,6 +172,7 @@ window.CouncilChamber=(()=>{
       if(councilVoiceEnabled)play();
     };
     $('#newDraft').onclick=leave;
+    if(!done)$('#cc-live').onclick=()=>LiveCouncil.start(current);
     $('#cc-read').onclick=play;
     $('#sessionCloseBtn').onclick=()=>{stop();if(trial)demoForm();else if(s.id)councilOpenSessionForm(s.id);else toast('Session unavailable on this device')};
     window.scrollTo?.(0,0);

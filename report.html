@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#090b19">
+<title>Report an incident · Galactic Council</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;color:#f7f2e5;background:radial-gradient(ellipse at 74% 0,#30214788,transparent 53%),radial-gradient(ellipse at 0 50%,#10244380,transparent 72%),#050714;font:16px/1.35 system-ui,sans-serif}
+body:before{content:'';position:fixed;inset:0;opacity:.45;background:radial-gradient(#bedaff 0.7px,transparent 1px) 0 0/91px 89px,radial-gradient(#fff6d6 0.6px,transparent 1px) 17px 23px/53px 83px;pointer-events:none}
+main{max-width:530px;margin:auto;padding:24px 18px max(24px,env(safe-area-inset-bottom));position:relative}
+header{display:flex;gap:14px;align-items:center;border-bottom:1px solid #fceabe33;padding:0 0 16px}
+.orb{width:48px;height:48px;flex:none;border-radius:50%;border:1px solid #78edff;background:radial-gradient(circle at 43% 38%,white 3%,#4adffd 8%,#146795 28%,#010619 54%,#092637 63%,#020410 65%);box-shadow:0 0 27px #27c1ff70}
+small,label,legend{font:bold 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:.15em;color:#eacd8e}
+h1,h2{font:normal 28px/1.1 Georgia,serif;letter-spacing:-.04em;margin:4px 0}
+p{color:#cdcede;font-size:14px}
+#status{color:#86e3e4;font-size:13px}
+fieldset{border:0;margin:16px 0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+button,select,input{font:inherit;font-size:16px;color:inherit;border-radius:8px;min-height:46px;border:1px solid #aebce245;background:#10132a;padding:10px;width:100%}
+button{cursor:pointer;text-align:left;font-size:14px;font-weight:600;line-height:1.24;overflow-wrap:anywhere;touch-action:manipulation}
+button span{display:block;font-size:11px;font-weight:400;color:#b9c1d6;margin-top:3px}
+button[aria-pressed=true]{background:#3e3026;border-color:#f8ce7a;color:#ffe8ad;box-shadow:inset 3px 0 #f8ce7a}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #77dfff}
+label{display:block;margin:14px 0 6px}
+select,input{color:#fff}
+.primary{color:#241707;text-align:center;background:linear-gradient(110deg,#ffe3a1,#d6a75b);min-height:50px;font-size:16px}
+button:disabled{opacity:.52;cursor:auto}
+#sendbar{position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent,#060617 28%)}
+#err{margin:0 0 8px;color:#ffaca8}
+#sendbar p:empty{display:none}
+#receipt{margin-top:27px;border-top:2px solid #7bebe4;padding-top:20px}
+#receipt small{color:#86e3e4}
+#again{margin-top:15px}
+#about{margin-bottom:6px;font-size:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div class="orb"></div><div><small>Galactic Council</small><h1>Report an incident</h1></div></header>
+<p id="status" role="status">Connecting to the table…</p>
+<form hidden>
+<fieldset><legend>01 &nbsp; Who’s responsible?</legend><div id="seats" class="grid"></div></fieldset>
+<fieldset><legend>02 &nbsp; What happened?</legend><div id="types" class="grid"></div></fieldset>
+<div id="extra" hidden><label for="other">Who got betrayed? · optional</label><select id="other"></select></div>
+<label for="detail">Witness statement · optional</label>
+<input id="detail" maxlength="140" autocomplete="off" placeholder="One incriminating detail…">
+<p id="about">No name required. Reports go to the host and may appear on TV and in the game archive.</p>
+<div id="sendbar"><p id="err" role="alert"></p><button id="send" class="primary" disabled>File report ›</button></div>
+</form>
+<section id="receipt" hidden aria-live="polite"><small>Transmission received</small><h2 id="case"></h2><p id="summary"></p><p>The Council has your report. The host controls what airs.</p><button id="again" class="primary">Report another incident</button></section>
+<button id="retry" hidden>Reconnect to the table</button>
+</main>
+<script>
+const $=s=>document.querySelector(s), form=$('form');
+const room=location.hash.slice(1);
+const types=['Betrayal','Fleet disaster','Extortion','Mecatol taken','Terrible decision','Taking forever','Banana in danger','Emergency ruling'];
+let roster=[],seat=-1,kind=-1,busy=false,pending=null;
+function status(text){$('#status').textContent=text}
+async function api(op,data={}){
+ const res=await fetch('https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,room,...data}),signal:AbortSignal.timeout(11000)
+ });
+ const out=await res.json();
+ if(!res.ok||out.error)throw Error(out.error||'unavailable');
+ return out;
+}
+function choices(el,items,select){
+ el.replaceChildren();
+ items.forEach(([title,hint],i)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=title;
+  if(hint){const span=document.createElement('span');span.textContent=hint;b.append(span)}
+  b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{if(busy)return;for(const x of el.children)x.setAttribute('aria-pressed',String(x===b));select(i);update()};
+  el.append(b);
+ });
+}
+function update(){
+ $('#extra').hidden=kind!==0;
+ $('#send').disabled=busy||kind<0||seat<0;
+ $('#send').textContent=busy?'Transmitting…':kind<0||seat<0?'File report ›':'Report '+roster[seat].name+' ›';
+}
+function build(){
+ choices($('#seats'),roster.map(p=>[p.name,p.faction]),i=>{
+  seat=i;$('#other').replaceChildren(new Option('Leave unnamed',''));
+  roster.forEach((p,j)=>{if(i!==j)$('#other').add(new Option(p.name,String(j)))});
+ });
+ choices($('#types'),types.map(t=>[t]),i=>{kind=i});
+ seat=kind=-1;form.reset();update();form.hidden=false;$('#receipt').hidden=true;$('#err').textContent='';
+}
+function fail(e){
+ const ended=e.message==='closed';
+ if(ended||!roster.length){
+  form.hidden=true;$('#retry').hidden=ended;
+  status(ended?'This room is closed or expired. Scan the current QR code on the TV.':'Unable to connect. Check your signal and try again.');
+ }else $('#err').textContent=e.message==='wait'?'Another report just came in. Try again in a few seconds.':e.message==='full'?'The incident log is full. Tell the host.':'No confirmation yet. Check your signal and retry.';
+}
+async function connect(){
+ $('#retry').hidden=true;
+ if(!/^[a-f0-9]{32}$/.test(room)){status('Scan the QR code in Live Council to join a table.');return}
+ try{
+  const out=await api('join');roster=out.roster;
+  status((out.practice?'Rehearsal · ':'')+'Connected · '+roster.length+' delegates · '+room.slice(-5).toUpperCase());build();
+ }catch(e){fail(e)}
+}
+form.onsubmit=async e=>{
+ e.preventDefault();if(busy||seat<0||kind<0)return;
+ const note=$('#detail').value.trim(),other=kind===0&&$('#other').value!==''?Number($('#other').value):null;
+ const body={seat,kind,note,other},key=JSON.stringify(body);
+ if(pending?.key!==key)pending={key,id:crypto.randomUUID()};
+ busy=true;update();$('#err').textContent='';
+ try{
+  const {number}=await api('report',{...body,id:pending.id});
+  pending=null;form.hidden=true;$('#receipt').hidden=false;
+  $('#case').textContent='Case '+String(number).padStart(3,'0')+' filed';
+  $('#summary').textContent=roster[seat].name+' · '+types[kind]+(other!==null?' · '+roster[other].name:'');
+  window.scrollTo(0,0);
+ }catch(e){fail(e)}finally{busy=false;update()}
+};
+$('#retry').onclick=connect;$('#again').onclick=()=>{build();window.scrollTo(0,0)};connect();
+</script>
+</body></html>

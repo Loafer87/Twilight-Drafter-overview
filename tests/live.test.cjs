@@ -1,0 +1,47 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const load=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const ctx=vm.createContext({councilEscape:s=>s.replaceAll('<','&lt;')});ctx.window=ctx;
+for(const name of ['live/incidents.js','live/qr.js'])vm.runInContext(load(name),ctx);
+const I=ctx.CouncilIncidents;
+const game=()=>({log:[],round:2,roster:[{name:'A'},{name:'B'}],vp:[1,3],after:0,started:0});
+const entry={number:1,seat:1,kind:0,other:0,note:''};
+test('a retry does not double-file, statements and rulings wait for the host',()=>{
+ const g=game();
+ I.merge(g,[entry,entry,{...entry,number:2,note:'Please investigate'},{...entry,number:3,kind:7}]);
+ assert.deepEqual(g.log.map(e=>e.status),['queued','pending','pending']);
+ assert.equal(g.after,3);
+ g.review=true;I.merge(g,[{...entry,number:4}]);assert.equal(g.log[3].status,'pending');
+});
+test('a report targets the correct delegate and issues its award once',()=>{
+ const g=game(),[e]=I.merge(g,[entry]);
+ const c=I.classify(e,g);assert.equal(c.player.name,'B');assert.equal(c.other,'A');assert.ok(c.award);
+ e.status='aired';assert.equal(I.classify({...entry,number:2},g).award,'');
+ assert.equal(I.classify({...entry,other:null},g).other,'');
+});
+test('archive escapes notes, omits dismissed reports and supports old sessions',()=>{
+ const g=game();g.log=[{...entry,note:'<unsafe>',status:'pending'},{...entry,note:'forbidden',status:'dismissed'}];
+ const html=I.summary({live:g});
+ assert.match(html,/&lt;unsafe/);assert.doesNotMatch(html,/forbidden|<unsafe/);assert.equal(I.summary({}),'');
+});
+test('each phone category has a host response, and the mood escalates over play',()=>{
+ const script=load('report.html').split('<script>')[1].split('</script>')[0];
+ new Function(script);
+ const types=vm.runInNewContext(script.match(/const types=(\[.*?\]);/)[1]);
+ assert.equal(types.length,8);
+ types.forEach((title,kind)=>assert.equal(I.types[kind][0],title));
+ assert.equal(I.mood(0,0,1),'composed');assert.equal(I.mood(480,0,1),'unstable');
+ assert.equal(I.elapsed(9*3600000+17*60000),'09:17');
+});
+test('the guest QR renders locally with a quiet zone and changes between rooms',()=>{
+ const url='https://example.com/?_vercel_share='+'a'.repeat(105)+'#';
+ const qr=ctx.CouncilQR(url+'a'.repeat(32));
+ assert.match(qr,/M4 4h1v1h-1z/);assert.notEqual(qr,ctx.CouncilQR(url+'b'.repeat(32)));
+ assert.doesNotMatch(qr,/http|<image/);
+});
+test('host API is preview-only and the reporter cannot initiate a host operation',async()=>{
+ const handler=require('../api/council-live');
+ const res={setHeader(){},status(n){this.code=n;return this},json(b){this.data=b}};
+ await handler({method:'POST',body:{op:'create'},headers:{'content-type':'application/json'}},res);
+ assert.equal(res.code,403);
+ assert.doesNotMatch(load('report.html'),/LIVE_COUNCIL_CREATE|service_role|api\('create'\)|api\('read'\)|api\('close'\)/);
+});

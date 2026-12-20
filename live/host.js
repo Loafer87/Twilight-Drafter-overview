@@ -1,0 +1,268 @@
+window.LiveCouncil=(()=>{
+  const I=CouncilIncidents,esc=councilEscape,endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-live-v1';
+  const key='ti4-live-preview-v1';
+  const hex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+  let live=null;
+  function cache(g){try{sessionStorage.setItem(key,JSON.stringify(g))}catch{}}
+  function archive(g){
+    if(g.practice)return;
+    const store=councilLoadStore(),s=store.sessions.find(s=>s.id===g.session);
+    if(!s)return;
+    const {roster,vp,round,started,log}=g;
+    s.live={roster,vp,round,started,log:log.filter(e=>e.status!=='dismissed')};
+    councilSaveStore(store);
+  }
+  async function post(url,body){
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(14000)});
+    const data=await r.json();
+    if(!r.ok||data.error)throw new Error(data.error||'offline');
+    return data;
+  }
+  function start(data){
+    if(live)return;
+    CouncilChamber.stop();
+    const roster=data.rows.map(r=>({name:r.name,faction:r.f.name,speaker:!!r.speaker}));
+    const past=data.trial?null:councilCurrentSession()?.live;
+    open({room:hex(16),host:hex(32),practice:data.trial,session:data.session.id,roster,holder:data.holder,
+      calls:ChamberForecasts.judge(data.session).calls.map(c=>[c.label,c.name]),
+      round:past?.round||1,vp:past?.vp||roster.map(()=>0),started:past?.started||Date.now(),log:past?.log||[],after:0,
+      review:false,pace:30,quiet:false,ai:true,asides:0});
+  }
+  function open(g,resume=false){
+    const dialog=document.createElement('dialog');dialog.id='liveCouncil';dialog.setAttribute('aria-label','Live Council');
+    live=dialog;document.body.append(dialog);
+    const get=s=>dialog.querySelector(s);
+    let timer,pollTimer,airTimer,waiting=false,air=null,closing=false,closed=false,online=false,nextAir=0,nextAside=0;
+    const pad=n=>String(n).padStart(2,'0');
+    const persist=()=>{cache(g);archive(g)};
+    const who=g.room.slice(-5).toUpperCase();
+    const request=op=>post(op==='create'?'/api/council-live':endpoint,{op,room:g.room,host:g.host,after:g.after,
+      ...(op==='create'?{practice:g.practice,roster:g.roster.map(({name,faction})=>({name,faction}))}:{})});
+    dialog.innerHTML=`<div class="lc-shell">
+      <header><div><small><i class="lc-dot"></i>${g.practice?'Rehearsal':'Live Council'} · Table ${who}</small>
+      <h1>The Council is watching</h1></div>
+      <div class="lc-clock"><small>Elapsed</small><strong></strong></div>
+      <div class="lc-round"><small>Round</small><div><button data-step-round="-1" aria-label="Previous round">−</button><strong></strong><button data-step-round="1" aria-label="Next round">+</button></div></div></header>
+      <div class="lc-main">
+        <section class="lc-scores" aria-label="Victory points">
+          ${g.roster.map((p,i)=>{
+            const f=factions.find(f=>f.name===p.faction),tint=f?GalaxyProfiles.of(f).tint:'#ffd897';
+            return `<div class="lc-seat" style="--tint:${tint}">
+              <div class="lc-face" style="background-image:url('${f?.portrait?.url||'galaxy-sky.webp'}');background-position:${f?.portrait?.position||'center'}"></div>
+              <div><b>${esc(p.name)}</b> <em>${[p.speaker?'Speaker':'',p.name===g.holder?'Golden Banana':''].filter(Boolean).join(' · ')}</em><span>${esc(p.faction)}</span></div>
+              <div class="lc-points"><button data-idx="${i}" data-delta-vp="-1" aria-label="Remove point from ${esc(p.name)}">−</button><strong id="lc-p${i}"></strong><small>VP</small><button data-idx="${i}" data-delta-vp="1" aria-label="Add point for ${esc(p.name)}">+</button></div>
+              </div>`;
+          }).join('')}
+        </section>
+        <aside class="lc-panel">
+          <small id="lc-status" role="status">Opening channel…</small>
+          <button id="lc-qr" aria-label="Enlarge incident QR code" disabled></button>
+          <h2>Report an incident</h2><p>Scan with your phone · No account</p>
+          <div class="lc-links"><a id="lc-phone" target="_blank" rel="noreferrer" hidden>Open reporter ↗</a><button id="lc-copy" disabled>Copy link</button></div>
+          <p id="lc-expiry"></p>
+          <button id="lc-retry" hidden>Reconnect</button>
+        </aside>
+      </div>
+      <div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>
+      <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small>Monitoring transmissions</small><p>Awaiting the first questionable decision.</p></div></div>
+      <footer><div><button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
+      <div><button id="lc-tv">TV mode</button><button id="lc-end">End live session</button></div></footer>
+    </div>
+    <section class="lc-override" hidden aria-live="assertive">
+      <small></small><div class="council-lens incident-orb"></div><h2></h2><p></p><b></b><button>Dismiss ›</button>
+    </section>
+    <dialog class="lc-popup"><button id="lc-x" aria-label="Close panel">×</button><section></section></dialog>`;
+    const popup=get('.lc-popup'),panel=get('.lc-popup section'),overlay=get('.lc-override');
+    const isOpen=()=>dialog===live;
+    function scores(){
+      get('.lc-round strong').textContent=pad(g.round);
+      g.vp.forEach((v,i)=>get('#lc-p'+i).textContent=v);
+      const lead=Math.max(...g.vp);
+      dialog.querySelectorAll('.lc-seat').forEach((el,i)=>el.classList.toggle('leading',lead>0&&g.vp[i]===lead));
+    }
+    function panelFor(name,body){
+      popup.dataset.name=name;panel.innerHTML=body;
+      if(!popup.open)popup.showModal();popup.scrollTop=0;
+    }
+    function controls(){
+      const count=g.log.filter(e=>e.status==='pending'||e.status==='queued').length;
+      get('#lc-log').textContent='Incident log · '+g.log.length+(count?' ('+count+' waiting)':'');
+      get('#lc-log').classList.toggle('lc-hot',count>0);
+      get('#lc-quiet').textContent=g.quiet?'Resume Council':'Pause interruptions';
+      get('#lc-quiet').setAttribute('aria-pressed',String(g.quiet));
+      const latest=g.log.findLast(e=>e.status!=='dismissed');
+      if(!latest){get('.lc-feed small').textContent='Monitoring transmissions';get('.lc-feed p').textContent='Awaiting the first questionable decision.'}
+      if(latest){
+        get('.lc-feed small').textContent='Report '+pad(latest.number)+' · '+latest.status+' · Round '+latest.round;
+        get('.lc-feed p').textContent=I.classify(latest,g).claim;
+      }
+    }
+    function stopAir(){
+      if(!air)return;
+      clearTimeout(airTimer);air=null;councilStopVoice();overlay.hidden=true;
+      get('.lc-shell').inert=false;
+    }
+    function settings(){
+      panelFor('settings',`<small>Host controls</small><h2>Council behaviour</h2>
+        <label><input type="checkbox" id="lc-review" ${g.review?'checked':''}> Review all reports before airing</label>
+        <p>Short reports air automatically by default. Written statements and emergency rulings always wait in the incident log.</p>
+        <label><input type="checkbox" id="lc-ai" ${g.ai?'checked':''}> AI commentary</label>
+        <p>Airing sends the incident, named players and any approved statement to the Council service for a joke. Turn this off for scripted lines.</p>
+        <label><input type="checkbox" id="lc-speech" ${councilVoiceEnabled?'checked':''}> AI voice</label>
+        <label>Minimum time between interruptions<select id="lc-pace">${[15,30,60,120].map(n=>`<option value="${n}" ${g.pace===n?'selected':''}>${n} seconds</option>`).join('')}</select></label>
+        <label>Unsolicited commentary<select id="lc-asides">${[0,15,30,60].map(n=>`<option value="${n}" ${g.asides===n?'selected':''}>${n?'Every '+n+' minutes':'Off'}</option>`).join('')}</select></label>
+        <button id="lc-sample">Hear a table update</button>`);
+      get('#lc-review').onchange=e=>{g.review=e.target.checked;if(g.review)g.log.filter(e=>e.status==='queued').forEach(e=>e.status='pending');persist();controls()};
+      get('#lc-ai').onchange=e=>{g.ai=e.target.checked;cache(g)};
+      get('#lc-speech').onchange=()=>councilToggleVoice();
+      get('#lc-pace').onchange=e=>{g.pace=+e.target.value;cache(g)};
+      get('#lc-asides').onchange=e=>{g.asides=+e.target.value;nextAside=Date.now()+g.asides*60000;cache(g)};
+      get('#lc-sample').onclick=()=>{popup.close();announce(null)};
+    }
+    function log(){
+      panelFor('log',`<small>Case files · ${who}</small><h2>Incident log</h2>
+        <p>Reports are allegations. Only air statements the table is comfortable hearing. Dismissed reports stay out of the saved game.</p>
+        ${g.log.length?[...g.log].reverse().map(e=>{
+          const i=g.log.indexOf(e),c=I.classify(e,g);
+          return `<article><small>Case ${pad(e.number)} · Round ${e.round} · ${e.status}</small><h3>${esc(c.claim)}</h3>
+          ${e.note&&e.status!=='dismissed'?'<p>“'+esc(e.note)+'”</p>':''}
+          ${e.line?'<p>'+esc(e.line)+'</p>':''}${e.award?'<b>✦ '+esc(e.award)+'</b>':''}
+          ${['pending','queued'].includes(e.status)?`<div><button data-air="${i}">Air report</button> <button data-dismiss="${i}">Dismiss</button></div>`:''}</article>`;
+        }).join(''):'<p>No reports yet.</p>'}`);
+      panel.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>{popup.close();announce(g.log[+b.dataset.air])});
+      panel.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{const e=g.log[+b.dataset.dismiss];e.status='dismissed';e.note='';persist();controls();log()});
+    }
+    async function announce(e){
+      if(air||!isOpen())return;
+      const tick=Date.now(),c=e?I.classify(e,g):null;
+      const mood=I.mood((tick-g.started)/60000,g.log.filter(x=>x.status==='aired').length,e?.kind);
+      const turn=air={};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
+      let line=e?c.line:I.aside(g,tick);
+      if(!e)g.lastAside=line;
+      if(e&&g.ai){
+        const {player,other}=c;
+        try{
+          const data=await post('/api/council-live',{op:'write',kind:e.kind,player:player.name,faction:player.faction,other,mood,statement:e.note});
+          if(data.line)line=data.line;
+        }catch{}
+      }
+      if(!isOpen()||turn!==air||popup.open||closing){if(turn===air)air=null;return}
+      if(e){
+        if(!['queued','pending'].includes(e.status)){air=null;return}
+        Object.assign(e,{line,award:c.award,status:'aired'});persist();controls();
+      }
+      overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
+      CouncilLens.set(overlay.querySelector('.council-lens'),mood);
+      overlay.querySelector('small').textContent=e?'Reported incident · Case '+pad(e.number):'Unsolicited analysis';
+      overlay.querySelector('h2').textContent=e?c.claim:'A point of order';
+      overlay.querySelector('p').textContent=line;
+      overlay.querySelector('b').textContent=c?.award?'✦ Achievement · '+c.award:'';
+      overlay.querySelector('button').focus({preventScroll:true});
+      const end=delay=>{if(air===turn){clearTimeout(airTimer);airTimer=setTimeout(stopAir,delay)}};
+      const silent=()=>end(Math.max(8000,line.split(/\s+/).length*400));
+      if(councilVoiceEnabled){
+        end(42000);councilSpeak(line,'pick',()=>end(1800),null,silent,null,'',mood);
+      }else silent();
+    }
+    function clock(){
+      const now=Date.now();
+      get('.lc-clock strong').textContent=I.elapsed(now-g.started);
+      CouncilLens.set(get('.lc-feed .council-lens'),I.mood((now-g.started)/60000,g.log.length));
+      if(g.quiet||air||popup.open||closing||document.hidden||now<nextAir)return;
+      const queued=g.log.find(e=>e.status==='queued');
+      if(queued)announce(queued);else if(g.asides&&now>=nextAside)announce(null);
+    }
+    function intake(data){
+      const incoming=I.merge(g,data.reports||[]);
+      if(!incoming.length)return;
+      persist();controls();
+      if(popup.open&&popup.dataset.name==='log')log();
+    }
+    function channel(label,ok=false){
+      online=ok;get('#lc-status').textContent=label;
+      get('.lc-dot').classList.toggle('connected',ok);
+      get('#lc-retry').hidden=ok||closed;
+    }
+    function connectLink(){
+      const url=g.form+'#'+g.room;
+      get('#lc-phone').href=url;get('#lc-phone').hidden=false;
+      const qr=get('#lc-qr');qr.innerHTML=CouncilQR(url);qr.disabled=false;
+      qr.onclick=()=>panelFor('qr','<small>Table '+who+'</small><h2>Report an incident</h2>'+qr.innerHTML+'<p>Anyone with the game link can see the roster and file reports until this room closes.</p>');
+      get('#lc-copy').disabled=false;get('#lc-copy').onclick=async()=>{
+        try{await navigator.clipboard.writeText(url);get('#lc-copy').textContent='Copied ✓';setTimeout(()=>get('#lc-copy').textContent='Copy link',2300)}
+        catch{panelFor('link','<h2>Copy phone link</h2><input readonly aria-label="Phone link">');panel.querySelector('input').value=url;panel.querySelector('input').select()}
+      };
+      get('#lc-expiry').textContent='Closes at '+new Date(g.expires).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    }
+    async function poll(){
+      if(waiting||closed||closing||!isOpen())return;
+      waiting=true;clearTimeout(pollTimer);
+      try{
+        const data=await request(g.form?'read':'create');
+        if(!isOpen()||closing)return;
+        if(!g.form){g.form=data.form;g.expires=data.expires;connectLink();cache(g)}
+        intake(data);channel('Phone reporting open',true);
+      }catch(err){
+        if(!isOpen())return;
+        if(err.message==='closed'){
+          closed=true;channel('Room expired');get('#lc-qr').hidden=true;get('.lc-links').hidden=true;
+        }else channel('Reconnecting…');
+      }finally{
+        waiting=false;
+        if(isOpen()&&!closed&&!closing)pollTimer=setTimeout(poll,online?4200:10500);
+      }
+    }
+    async function finish(){
+      if(closing)return;
+      closing=true;stopAir();clearTimeout(pollTimer);
+      get('#lc-confirm').disabled=true;
+      if(!closed){
+        try{intake(await request('close'))}
+        catch(e){
+          if(e.message!=='closed'){
+            closing=false;get('#lc-confirm').disabled=false;get('#lc-warning').textContent='Could not close reporting. Reconnect and try again. The room also expires automatically.';
+            get('#lc-detach').hidden=false;pollTimer=setTimeout(poll,7000);return;
+          }
+        }
+      }
+      exit();
+    }
+    function exit(){
+      closing=true;clearInterval(timer);clearTimeout(pollTimer);stopAir();archive(g);
+      try{sessionStorage.removeItem(key)}catch{}
+      if(popup.open)popup.close();dialog.close();dialog.remove();live=null;
+      if($('#lc-resume'))$('#lc-resume').hidden=true;
+      if(resume&&!g.practice) switchView('history');
+    }
+    function confirmEnd(){
+      stopAir();panelFor('end',`<small>Host controls</small><h2>End Live Council?</h2>
+        <p id="lc-warning">Phone reporting will close. ${g.practice?'Rehearsal results are discarded.':'Scores and the incident log stay in this browser’s Council Archives. Record the winner separately.'}</p>
+        <button id="lc-confirm">Close reporting &amp; return</button>
+        <button id="lc-detach" hidden>Exit without closing the phone link</button>`);
+      get('#lc-confirm').onclick=finish;get('#lc-detach').onclick=exit;
+    }
+    get('#lc-x').onclick=()=>{if(!closing)popup.close()};popup.oncancel=e=>{if(closing)e.preventDefault()};
+    dialog.oncancel=e=>{e.preventDefault();if(air)stopAir();else confirmEnd()};
+    get('#lc-end').onclick=confirmEnd;get('#lc-settings').onclick=settings;get('#lc-log').onclick=log;
+    get('#lc-tv').onclick=toggleFullscreen;get('#lc-retry').onclick=poll;
+    get('#lc-quiet').onclick=()=>{g.quiet=!g.quiet;if(g.quiet)stopAir();cache(g);controls()};
+    overlay.querySelector('button').onclick=stopAir;
+    dialog.querySelectorAll('[data-delta-vp]').forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.idx;g.vp[i]=Math.max(0,Math.min(30,g.vp[i]+Number(b.dataset.deltaVp)));scores();persist();
+    });
+    dialog.querySelectorAll('[data-step-round]').forEach(b=>b.onclick=()=>{
+      g.round=Math.max(1,Math.min(99,g.round+Number(b.dataset.stepRound)));scores();persist();
+    });
+    nextAside=Date.now()+g.asides*60000;
+    dialog.showModal();scores();controls();persist();if(g.form)connectLink();
+    clock();timer=setInterval(clock,1000);poll();
+  }
+  const resume=$('#lc-resume');
+  try{
+    const g=JSON.parse(sessionStorage.getItem(key));
+    if(g?.room&&(!g.expires||Date.parse(g.expires)>Date.now())){
+      resume.hidden=false;resume.onclick=()=>{if(!live)open(g,true)};
+    }
+  }catch{}
+  return {start};
+})();

@@ -136,5 +136,6 @@ window.GalaxyTable=(()=>{
   }
   $('#gx-picks').onclick=()=>enter();
   if($('#cc-demo'))$('#cc-demo').onclick=()=>enter(true);
+  if($('#lc-demo'))$('#lc-demo').onclick=()=>{enter(true);$('#cc-live')?.click()};
   return {draw,highlight,exit};
 })();

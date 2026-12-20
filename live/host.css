@@ -1,0 +1,105 @@
+#lc-demo,#lc-resume{border-color:#62e3d88a!important;color:#8bf3eb!important}
+.cc-room footer{flex-wrap:wrap}
+html:has(#liveCouncil[open]){overflow:hidden}
+#liveCouncil{position:fixed;inset:0;isolation:isolate;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:none;overflow-x:hidden;overflow-y:auto;background:#040613;color:#f8f0e1;color-scheme:dark;font:600 clamp(16px,1.3vw,30px)/1.22 Rajdhani,sans-serif}
+#liveCouncil::backdrop{background:#040511}
+#liveCouncil:before,#liveCouncil:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1}
+#liveCouncil:before{background:linear-gradient(100deg,#020412da,#03051372 65%,#0b0c1980),url(../galaxy-sky.webp) center/cover}
+#liveCouncil:after{background:radial-gradient(#d3e8ffb0 .6px,transparent 1.1px) 5px 2px/131px 96px,radial-gradient(#f7d5a9b0 .7px,transparent 1.1px) 17px 23px/159px 83px;opacity:.6}
+.lc-shell{max-width:2180px;width:91vw;margin:auto;display:flex;flex-direction:column;gap:clamp(12px,2vh,30px);padding:3.3vh 0;min-height:100dvh;overflow-wrap:anywhere}
+#liveCouncil small{font:700 clamp(12px,.95vw,23px)/1.24 Rajdhani,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#e7c984}
+#liveCouncil :is(header,footer,footer div,.lc-round div,.lc-points,.lc-links,.lc-feed){display:flex;align-items:center;gap:.7em}
+#liveCouncil header{gap:3vw;padding-bottom:1.6vh;border-bottom:1px solid #ffdb9138}
+#liveCouncil header>div:first-child{flex:1}
+#liveCouncil h1,#liveCouncil h2{margin:.12em 0 0;font:700 clamp(32px,3.6vw,85px)/1.08 'Cinzel Decorative',Cinzel,serif;color:#ffedcd;letter-spacing:-.03em}
+#liveCouncil h2{font-size:1.45em;font-family:Cinzel,serif}
+#liveCouncil :is(.lc-clock,.lc-round){text-align:center}
+#liveCouncil header strong{display:block;font:600 2.2em/1.1 Rajdhani,sans-serif;font-variant-numeric:tabular-nums}
+#liveCouncil button,#liveCouncil a,.lc-popup select{background:#070a1ccc;cursor:pointer;color:#faefd8;font:inherit;text-decoration:none;border:1px solid #eaca913f;padding:.54em .9em;min-height:39px;border-radius:5px}
+#liveCouncil :is(button,a):hover{border-color:#fee09a;background:#2d2432}
+#liveCouncil :is(button,a):focus-visible{outline:2px solid #83ebe9;outline-offset:3px}
+#liveCouncil button:disabled{opacity:.5}
+#liveCouncil .lc-hot,#liveCouncil #lc-confirm,#liveCouncil button[data-air]{color:#2c1809;background:linear-gradient(95deg,#ffe6aa,#deb163)}
+.lc-dot{display:inline-block;width:9px;height:9px;background:#ff865a;box-shadow:0 0 13px #f46048;border-radius:50%;margin-right:5px}
+.lc-dot.connected{background:#73ffd1;box-shadow:0 0 12px #59ffc9}
+.lc-main{display:grid;grid-template-columns:minmax(0,1fr) 29%;gap:4vw;flex:1;align-items:stretch}
+.lc-scores{display:grid;gap:clamp(5px,.84vh,13px);grid-auto-rows:1fr}
+.lc-seat{display:grid;grid-template-columns:19% minmax(0,1fr) auto;align-items:center;min-height:52px;overflow:hidden;position:relative;border-left:3px solid var(--tint);background:linear-gradient(103deg,color-mix(in srgb,var(--tint) 15%,#060717af),#080d1fc7 80%);border-radius:2px 6px 6px 2px}
+.lc-seat.leading{box-shadow:inset 0 0 0 1px #ffe2a660,inset -60px 0 40px -20px #e9ba401a}
+.lc-face{align-self:stretch;background-size:cover;mask-image:linear-gradient(90deg,black 52%,transparent)}
+.lc-seat b{font:700 1.38em/1.1 Cinzel,serif;color:#fff2d6}
+.lc-seat span{display:block;color:var(--tint);font-size:1em}
+.lc-seat em{font:700 .72em Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.09em;color:#f4d294;margin-left:5px}
+.lc-seat>div:nth-child(2){padding:4px 0}
+#liveCouncil .lc-points{margin:0 1vw;gap:.42em}
+.lc-points strong{min-width:1.3em;text-align:center;font:700 1.95em Rajdhani,sans-serif;font-variant-numeric:tabular-nums}
+#liveCouncil :is(.lc-points,.lc-round) button{width:2em;height:2em;min-height:34px;font-size:1.1em;line-height:1;padding:0;border-radius:50%;color:#e0d6bd}
+.lc-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.46em;text-align:center}
+#liveCouncil #lc-status{color:#85f9e9}
+#liveCouncil #lc-qr{display:block;width:clamp(170px,min(18vw,29vh),425px);padding:0;border-radius:8px;overflow:hidden;background:white;aspect-ratio:1;box-shadow:0 0 42px #9ee3ff21}
+#liveCouncil svg{display:block;width:100%;height:auto}
+#liveCouncil .lc-panel h2{font-size:1.22em}
+.lc-panel p{margin:0;color:#c9c7d9;font-size:.92em}
+#liveCouncil .lc-links{gap:6px;font-size:.9em}
+#liveCouncil .lc-links :is(a,button){padding:.54em .73em}
+#lc-expiry{font-size:.77em;color:#c4c0cf}
+.lc-predictions{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1vw;padding:1.8vh 0;border-block:1px solid #ffdb9138}
+.lc-predictions div{display:flex;flex-wrap:wrap;gap:.3em 1em;align-items:center;justify-content:center;text-align:center}
+.lc-predictions div+div{border-left:1px solid #ffdb9138}
+.lc-predictions b{font:700 1.12em Cinzel,serif}
+#liveCouncil .lc-predictions div:nth-child(2) small{color:#8ddfe4}
+#liveCouncil .lc-predictions div:last-child small{color:#ff9a94}
+#liveCouncil .lc-feed{gap:1.3em}
+#liveCouncil .lc-feed .incident-orb{width:2.6em;height:2.6em;margin:0 .5em;flex:none}
+.lc-feed p{margin:.18em 0 0;font-size:1.14em}
+#liveCouncil footer{justify-content:space-between;flex-wrap:wrap}
+#liveCouncil footer div{flex-wrap:wrap;gap:.5em}
+#liveCouncil #lc-end{border-color:#f888755e;color:#ffcab8}
+.lc-override{display:flex;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:2.6vh;overflow:auto;text-align:center;padding:6vh 8vw;background:radial-gradient(ellipse at 50% 22%,#5b171ccd,#090617f7 72%),url(../galaxy-sky.webp) center/cover;z-index:8;overflow-wrap:anywhere}
+#liveCouncil .lc-override .incident-orb{flex:none;width:clamp(78px,16vmin,200px);height:clamp(78px,16vmin,200px);margin:0}
+#liveCouncil .lc-override h2{font-size:clamp(32px,4.3vw,96px);text-wrap:balance}
+.lc-override p{max-width:37em;font-size:clamp(22px,2.3vw,52px);font-weight:500;line-height:1.25;margin:0;text-wrap:balance}
+.lc-override b{color:#ffda8a;letter-spacing:.08em;text-transform:uppercase}
+.lc-popup{margin:auto;position:fixed;inset:0;background:linear-gradient(135deg,#151428,#070715);border:1px solid #eac88f73;width:min(94vw,640px);max-height:91dvh;overflow-y:auto;color:#eee6df;padding:28px;border-radius:12px;font:600 18px/1.35 Rajdhani,sans-serif;overflow-wrap:anywhere}
+.lc-popup::backdrop{background:#01040bc9;backdrop-filter:blur(6px)}
+.lc-popup #lc-x{position:absolute;top:10px;right:12px}
+.lc-popup h2{padding-right:30px}
+.lc-popup p{color:#d7ccdf;margin:10px 0 16px}
+.lc-popup label,.lc-popup select{display:block;margin-top:12px}
+.lc-popup input{accent-color:#ffd890}
+.lc-popup select,.lc-popup input[readonly]{width:100%;font:inherit;padding:6px}
+.lc-popup article{border-top:1px solid #ffd79040;padding:14px 0}
+.lc-popup article h3{margin:4px 0}
+.lc-popup b{color:#ffdb8c}
+#liveCouncil .lc-popup svg{max-width:480px;margin:1em auto}
+.lc-popup #lc-sample{margin-top:16px}
+@media(prefers-reduced-motion:no-preference){
+ #liveCouncil:after{animation:lc-drift 76s linear infinite}
+ @keyframes lc-drift{to{background-position:136px 98px,176px 106px}}
+ .lc-override,.lc-popup[open]{animation:lc-rise .38s ease both}
+ @keyframes lc-rise{from{opacity:0;transform:translateY(9px)}}
+}
+@media(max-width:1000px){
+ .lc-main{grid-template-columns:minmax(0,1fr) 32%;gap:2vw}
+ .lc-shell{width:95vw}
+ #liveCouncil .lc-links{flex-wrap:wrap;justify-content:center}
+ .lc-seat b{font-size:1.12em}
+ .lc-seat em{font-size:.67em}
+}
+@media(max-width:760px){
+ .lc-shell{width:93vw;padding-top:14px}
+ #liveCouncil header{flex-wrap:wrap;gap:14px;justify-content:space-between}
+ #liveCouncil header>div:first-child{flex-basis:100%}
+ #liveCouncil h1{font-size:26px}
+ .lc-main{display:flex;flex-direction:column;gap:20px}
+ #liveCouncil .lc-panel{order:-1}
+ .lc-seat{grid-template-columns:16% minmax(0,1fr) auto;min-height:64px}
+ #liveCouncil .lc-points small{display:none}
+ .lc-seat em{display:block;margin:0}
+ .lc-seat span{font-size:14px}
+ .lc-predictions b{font-size:.96em}
+ #liveCouncil .lc-predictions small{font-size:11px}
+ #liveCouncil footer div{width:100%}
+ #liveCouncil footer button{flex:1;font-size:14px;padding:.4em}
+ .lc-popup{padding:20px}
+}
