@@ -185,7 +185,7 @@
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const delay=wheel&&!reduced?2950:0;
     const mood=p.id==='divine'||p.id==='force'||!practice&&councilPressure()>=4?'unstable':'irritated';
-    const copy=wheel?{body:target.player+', '+p.line+(practice?'':Tribunal.precedent(target.player)),
+    const copy=wheel?{body:target.player+'. '+p.line+(practice?'':Tribunal.precedent(target.player)),
       bits:p.details}:mulliganRulingCopy(target,p);
     if(wheel){
       const cases=Tribunal.odds(mulliganRules),c=cases.find(x=>x.id===p.id);
@@ -345,14 +345,14 @@
   councilContext=function(a,f){
     const ctx=baseCouncilContextForMulligan(a,f),penalty=mulliganPenaltyByPlayer.get(String(a?.playerIdx));
     if(penalty)ctx.collinsMulligan={...penalty};
-    ctx.rejectedReturn=Tribunal.returns(a,f);
-    if(ctx.rejectedReturn)ctx.councilMood='intrigued';
+    ctx.tribunalStory=Tribunal.story(a,f);
+    if(ctx.tribunalStory)ctx.councilMood=penalty?.forced?'unstable':'intrigued';
     return ctx;
   };
 
   const baseRemote=councilRemoteReaction;
   councilRemoteReaction=async function(ctx){
-    if(ctx?.rejectedReturn)return {...ctx.rejectedReturn,source:'local'};
+    if(ctx?.tribunalStory)return {...ctx.tribunalStory,source:'local'};
     const verdict=ctx?.mode==='verdict';
     if(!verdict&&ctx?.mode&&ctx.mode!=='pick')return baseRemote(ctx);
     const id=verdict?'verdict':councilEventId(ctx),ticket={};

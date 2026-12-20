@@ -133,11 +133,22 @@ window.Tribunal=(()=>{
       <span>${h.rejected} rejected · ${h.clemency} pardons · ${h.seconds} assassinations</span>
       <span>After a Mulligan · ${h.games?Math.round(100*h.wins/h.games)+'% wins ('+h.wins+'/'+h.games+')':'No sealed results'}</span></div>`;
   }
-  function returns(a,f){
+  function story(a,f){
     const prior=state.assignments.find(b=>b!==a&&b.tribunal?.rejected.includes(f.name));
-    if(!prior)return null;
-    const owner=playerName(prior.playerIdx),player=playerName(a.playerIdx);
-    return {title:'The Rejected Return',text:player+' has taken '+f.name+'. '+owner+', you threw them away. I have forwarded your home coordinates to their new commander.'};
+    const player=playerName(a.playerIdx);
+    if(prior){
+      const owner=playerName(prior.playerIdx);
+      const intro=a.tribunal?.forced?player+' has been assigned ':player+' has taken ';
+      const responses=[
+        owner+', you threw them away. I have forwarded your home coordinates to their new commander.',
+        owner+', they still have your rejection letter. Apparently it’s framed on the bridge.',
+        owner+', you had first refusal. I imagine you’ll have first contact, too.'
+      ];
+      return {title:'The Rejected Return',text:intro+f.name+'. '+responses[hashSeed(state.seed+f.name)%responses.length]};
+    }
+    if(a.tribunal?.second)return {title:'Letters of administration',text:'By order of the Council, '+f.name+' now answer to the estate of '+player+'. The fleet is yours. The funeral expenses are also yours.'};
+    if(a.tribunal?.forced)return {title:'Orders received',text:player+', you now command '+f.name+'. Your officers have been advised to phrase all strategic decisions as yes or no questions.'};
+    return null;
   }
   function revenge(seat,session){
     const winner=session.players.find(p=>p.profileId===session.winnerId);
@@ -155,5 +166,5 @@ window.Tribunal=(()=>{
     return h.games?' Your record after a Mulligan is '+h.wins+' wins in '+h.games+' games.':'';
   }
   const award={title:'Died on This Hill',copy:'Filed a second appeal. The Council has accepted your resignation from the mortal plane.',reward:'Your next of kin inherits the fleet.'};
-  return {cases,weights,modes,odds,roll,setup,sentence,release,deal,record,history,stats,returns,revenge,precedent,award};
+  return {cases,weights,modes,odds,roll,setup,sentence,release,deal,record,history,stats,story,revenge,precedent,award};
 })();

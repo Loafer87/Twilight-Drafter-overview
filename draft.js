@@ -42,7 +42,9 @@ function confirmSelection(){
   const intel=trial?null:prepareCouncilReaction(a,f);
   async function lock(cinematic){
     if(a.chosen||state.assignments[state.current]!==a)return;
-    const achievement=trial?null:councilRecordPick(intel.ctx),memoryId=trial?null:councilEventId(intel.ctx),deckBeforeConfirm=[...(state.factionDeck||[])];
+    const recordedAward=trial?null:councilRecordPick(intel.ctx);
+    // The second appeal already announced its award during the assassination.
+    const achievement=a.tribunal?.second?null:recordedAward,memoryId=trial?null:councilEventId(intel.ctx),deckBeforeConfirm=[...(state.factionDeck||[])];
     a.chosen=f;
     state.picks.push({playerIdx:a.playerIdx,pos:a.pos,speaker:Boolean(a.speaker),faction:f,memoryId,deckBeforeConfirm});
     recycleRejectedOptions(a,f,state.picks.length);state.selected=null;

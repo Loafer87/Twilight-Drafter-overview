@@ -214,7 +214,7 @@ test('rejected return, recorded win and result correction are tied to the origin
   forceWheel(f,5);click('#undoBtn');click('button:last-child');click('button');
   lock();run('const back=state.factionDeck.findIndex(f=>state.assignments[0].tribunal.rejected.includes(f.name));state.factionDeck.unshift(state.factionDeck.splice(back,1)[0])');
   handoff();
-  assert.match(run('councilContext(state.assignments[1],state.assignments[1].options[0]).rejectedReturn.text'),/threw them away/);
+  assert.match(run('councilContext(state.assignments[1],state.assignments[1].options[0]).tribunalStory.title'),/The Rejected Return/);
   lock();handoff();lock();handoff();
   run('councilPushSharedBanana=()=>{};const sess=councilCurrentSession(),pid=sess.players[0].profileId; councilCompleteSession(sess.id,{winnerId:sess.players[1].profileId})');
   assert.match(run('Tribunal.precedent(sess.players[0].name)'),/won with/);
@@ -224,4 +224,31 @@ test('rejected return, recorded win and result correction are tied to the origin
   assert.equal(run('Tribunal.history(pid).wins'),1);
   assert.equal(run('Tribunal.history(pid).games'),1);
   assert.doesNotMatch(run('Tribunal.precedent(sess.players[0].name)'),/won with/);
+});
+
+test('the last seat can surrender an unselected hand and appeal again without transferring a turn',async()=>{
+  const f=await seating(false,false,'chaos'),{click,run,lock,handoff,node}=f;
+  forceWheel(f,1);
+  lock();handoff();lock();handoff();
+  run('const firstHand=state.assignments[2].options.slice()');
+  click('#undoBtn');click('button:last-child');click('button');
+  assert.equal(run('state.current'),2);
+  assert.equal(run('state.assignments[2].options.some(f=>firstHand.includes(f))'),false);
+  click('#undoBtn');click('button:last-child');click('button');
+  assert.equal(run('state.picks.length'),3);
+  assert.equal(run('councilCurrentSession().players[2].tribunal.second'),true);
+  assert.equal(node('[data-appeal]').hidden,true);
+  assert.equal(run('councilImpatience'),null);
+  handoff();
+  assert.equal(run('state.phase'),'final');
+  assert.equal(run('councilLoadStore().events.length'),3);
+});
+test('a minimal base pool never repeats a surrendered card for a five-choice final seat',async()=>{
+  const {run}=await seating(false,false,'chaos');
+  run(`const base=factions.filter(f=>f.exp==='base'),last={playerIdx:7,options:base.slice(7,12)};
+       state.factionDeck=base.slice(12);
+       const p=Tribunal.sentence(Tribunal.cases[6],5,7,8);
+       Tribunal.release(last,p);Tribunal.deal(last)`);
+  assert.equal(run('last.options.length'),5);
+  assert.equal(run('last.options.some(f=>p.rejected.includes(f.name))'),false);
 });

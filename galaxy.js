@@ -69,7 +69,7 @@ window.CouncilGalaxy=(()=>{
     function rehearsal({player,f}){
       const p=profile(f),arborec=f.id==='base-0';
       const seat=program?.trial?state.assignments[state.current]:null;
-      const story=seat?Tribunal.returns(seat,f):null;
+      const story=seat?Tribunal.story(seat,f):null;
       const result=story||(p.warSun?{
         title:'A proportionate response',
         text:player+', the question was whether you wanted a neighbour. You brought a fucking sun. I’ll put you down as undecided.'
@@ -77,7 +77,7 @@ window.CouncilGalaxy=(()=>{
         title:'Botanical succession crisis',
         text:player+', I’ve just received a surrender from the garden centre. The hanging baskets have declared independence.'
       }:{title:p.signal,text:player+'. '+GalaxyProfiles.predict(rows,index)});
-      const achievement=seat?.tribunal?.second?Tribunal.award:typeof councilAchievementFor==='function'?councilAchievementFor({player,faction:f.name},{factions:{}}):null;
+      const achievement=seat?.tribunal?.forced?null:typeof councilAchievementFor==='function'?councilAchievementFor({player,faction:f.name},{factions:{}}):null;
       return {intel:{ctx:{councilMood:p.warSun?'irritated':arborec?'intrigued':'suspicious'},promise:Promise.resolve(result)},achievement};
     }
     function prepare(program){
