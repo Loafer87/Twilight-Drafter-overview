@@ -56,7 +56,7 @@ window.GalaxyProfiles=(()=>{
     const [group,id]=f.id.split('-'),[kind,signal,forecast]=rows[group]?.[id]||[1,'First contact'];
     const seed=councilHash(f.id),a=palettes[kind],b=f.color;
     const tint='#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.66+parseInt(b.slice(i,i+2),16)*.34).toString(16).padStart(2,'0')).join('');
-    return {kind,signal,seed,tint,warSun:f.id==='base-3',forecast:forecast||readings[kind],rate:.93+(seed%151)/1000};
+    return {id:f.id,kind,signal,seed,tint,warSun:f.id==='base-3',forecast:forecast||readings[kind],rate:.93+(seed%151)/1000};
   }
   function predict(rows,i){
     const {player,f}=rows[i],profile=of(f);

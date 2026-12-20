@@ -50,7 +50,7 @@ window.CouncilGalaxy=(()=>{
     dialog.innerHTML=`
       <canvas aria-hidden="true"></canvas><div class="gx-pins"></div>
       <header><b>✦ &nbsp; ${practice?'Faction rehearsal':live?'Council transmission':'Intelligence briefing'}</b>
-      <div><button data-fx></button><button data-exit ${live?'hidden':''}>Exit</button></div></header>
+      <div>${live?'<button data-appeal>↶ Collins Mulligan</button>':''}<button data-fx></button><button data-exit ${live?'hidden':''}>Exit</button></div></header>
       <section class="gx-info" aria-live="polite"></section>
       <div class="gx-hint">Drag to rotate &nbsp; · &nbsp; Select a star to inspect</div>
       <footer><div class="gx-picker">
@@ -102,7 +102,7 @@ window.CouncilGalaxy=(()=>{
       const first=intel.promise.then(result=>{
         if(tag!==showId)return;
         fill(result,intel.ctx,'pick',achievement);
-        if(!practice&&!reading&&!chart)preload(lines[0]);
+        if(!practice&&!program.trial&&!reading&&!chart)preload(lines[0]);
         if(practice&&!reduced)leadTimer=setTimeout(()=>{
           if(tag===showId&&!chart)preload(lines[0]);
         },2000);
@@ -178,17 +178,17 @@ window.CouncilGalaxy=(()=>{
       if(reading)councilStopVoice();
       read.textContent='Hear forecast';reading=false;
     }
-    function close(){
+    function close(revoke=false){
       if(closed)return;
       closed=true;clearTimeout(timer);clearTimeout(unlock);cancelProgram();fade();render?.close();
-      dialog.close();dialog.remove();open=false;done?.();
+      dialog.close();dialog.remove();open=false;done?.(revoke===true);
     }
     const setLabels=()=>{
       map.textContent=chart?'Replay reveal':'View galaxy';
       read.hidden=!chart||(!active&&!councilVoiceEnabled)||Boolean(startProgram&&!active);
       if(active&&!active.mode)read.hidden=true;
       if(active)read.textContent=skipLine?(active.ack?'Duly acknowledged':'Skip line'):'Replay Council';
-      next.textContent=live?(program?.verdict?'Council chamber ›':'Summon next delegation ›'):mode==='brief'?'Return to chamber':
+      next.textContent=program?.trial&&rows.length===total?'End rehearsal':live?(program?.verdict?'Council chamber ›':'Summon next delegation ›'):mode==='brief'?'Return to chamber':
         rows.length<total?'Next faction ›':split?'Back to setup':'Full briefing ›';
       dialog.classList.toggle('gx-chart',chart);
       pins.inert=!chart;
@@ -242,7 +242,7 @@ window.CouncilGalaxy=(()=>{
       if(!chart)dialog.classList.add('gx-arrive');
       render.set(p,buttons,chart);
       if(!chart){
-        const script=practice&&!split?rehearsal(rows[index]):index===rows.length-1?program:null;
+        const script=(practice&&!split)||program?.trial&&index===rows.length-1?rehearsal(rows[index]):index===rows.length-1?program:null;
         if(script)startProgram=prepare(script);
         cue(p,sound);
         timer=setTimeout(zoomOut,reduced?1600:p.warSun?8700:6200);
@@ -303,6 +303,11 @@ window.CouncilGalaxy=(()=>{
       dialog.oncancel=e=>{e.preventDefault();if(live&&!chart)zoomOut();else if(live&&skipLine)skipLine();else close()};
       dialog.addEventListener('keydown',e=>{if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault()});
       if(live){
+        const button=get('[data-appeal]'),owner=state.assignments[state.current],locked=state.picks.at(-1);
+        if(owner&&locked&&window.CouncilMulligan){
+          button.textContent='↶ '+playerName(owner.playerIdx)+' · Collins Mulligan';
+          CouncilMulligan.bind(button,owner,locked,()=>{close(true);return done});
+        }
         next.disabled=true;
         unlock=setTimeout(()=>{next.disabled=false},reduced?100:1850);
       }
@@ -314,8 +319,9 @@ window.CouncilGalaxy=(()=>{
   function transmit(program,done){
     const stage=$('#stageScreen');
     stage.inert=true;
-    show('pick',current(),state.players,()=>{
+    show('pick',current(),state.players,revoke=>{
       stage.inert=false;
+      if(revoke)return;
       completing=true;
       try{done()}finally{completing=false}
     },program);

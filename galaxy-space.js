@@ -48,16 +48,16 @@ window.GalaxySpace=(()=>{
     }
     g.putImageData(im,0,0);return panel;
   }
-  function make(canvas,reduced){
+  function make(canvas,reduced,still=false){
     const ctx=canvas.getContext('2d',{alpha:true});
     const rnd=rngFrom('observatory');
-    const dust=Array.from({length:8500},(_,i)=>{
+    const dust=Array.from({length:still?0:8500},(_,i)=>{
       const r=rnd()**.93,a=r*5+i%3*tau/3+(rnd()+rnd()+rnd()-1.5)*.42;
       return [r*cos(a),r*sin(a),(rnd()+rnd()-1)*(.073+.07*(1-r)),rnd()];
     });
     const spark=Array.from({length:730},()=>[rnd(),rnd(),rnd(),rnd()]);
     let raf,stamp=0,start=0,switchTime=0,blend=0,map=false,turn=0,lean=0,drag=null;
-    let furnace,p,surface,nodes=[],w,h,x,y,R,small,cache,ready=false;
+    let scene,furnace,p,surface,nodes=[],w,h,x,y,R,small,cache,ready=false;
     function resize(){
       w=canvas.clientWidth;h=canvas.clientHeight;
       const dpi=Math.min(devicePixelRatio||1,1.7,2700/w);
@@ -65,6 +65,7 @@ window.GalaxySpace=(()=>{
       small=(w<760||w<=h)&&!(w>h&&h<=580);
       x=w*(small?.5:.71);y=h*(small?.295:.48);
       R=small?Math.min(w*.248,h*.124):Math.min(w*.156,h*.257);
+      if(still){x=w*.5;y=h*.51;R=Math.min(w*.295,h*.343)}
       if(p)draw(performance.now());
     }
     function glow(x,y,r,tint,k=1,flat=1){
@@ -164,6 +165,7 @@ window.GalaxySpace=(()=>{
     function hero(t,r){
       const {kind,tint,seed}=p;
       ctx.save();ctx.translate(x,y);
+      if(scene){scene(t,r,surface);ctx.restore();return}
       if(p.warSun&&furnace){furnace(t,r,surface);ctx.restore();return}
       // Move from an oblique close approach into the orbital establishing shot.
       const approach=1-ease((t-.63)/4.85);
@@ -234,7 +236,7 @@ window.GalaxySpace=(()=>{
     }
     function draw(now){
       if(!ready||!w||!h)return;
-      const t=reduced?7:(now-start)/1000;
+      const t=still?(p.warSun?7:scene?.poster||4.55):reduced?7:(now-start)/1000;
       ctx.clearRect(0,0,w,h);
       const travel=reduced?1:ease((now-switchTime)/1150);
       const a=blend+((map?1:0)-blend)*travel;
@@ -264,8 +266,9 @@ window.GalaxySpace=(()=>{
     function set(profile,buttons,chart){
       cancelAnimationFrame(raf);p=profile;nodes=buttons;ready=true;
       start=performance.now();switchTime=start-1500;blend=cache=chart?1:0;map=chart;
+      scene=chart?null:window.FactionScenes?.create(p,{ctx,glow,flare,ship,spark,alpha});
       if(!chart&&p.warSun&&!furnace&&window.WarSun)furnace=WarSun.create({ctx,glow,flare,spark,ship},R);
-      if(!chart)surface=globe(p,Math.min(680,Math.max(320,Math.round(R*2.4))));
+      if(!chart)surface=globe(p,still?166:Math.min(680,Math.max(320,Math.round(R*2.4))));
       start=performance.now();
       draw(start);if(!reduced)raf=requestAnimationFrame(loop);
     }

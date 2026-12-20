@@ -1,0 +1,83 @@
+// The drafting table uses still frames from the same renderer as the reveal.
+window.GalaxyTable=(()=>{
+  const esc=councilUiEsc,pad=n=>String(n).padStart(2,'0');
+  let saved=null;
+  function card(f,i){
+    const p=GalaxyProfiles.of(f);
+    return `<article class="faction-card gt-choice" style="--ink:${p.tint}" data-faction="${esc(f.name)}">
+      <div class="gt-window">
+        <canvas aria-hidden="true"></canvas>
+        <small>${esc(E[f.exp].short)}</small><span class="gt-check" aria-hidden="true">✓</span>
+      </div>
+      <div class="gt-caption">
+        <small>${esc(f.tag)}</small><h2>${esc(f.name)}</h2>
+        <p>${esc(f.blurb)}</p><b>View reference ↗</b>
+      </div></article>`;
+  }
+  function draw(stage,a){
+    const seat=state.current;
+    stage.innerHTML=`<section class="gx-table">
+      <header><b>✦ &nbsp; ${saved?'Pick rehearsal':'Galactic Council'}</b>
+        <div>${saved?'<button id="gt-exit">End rehearsal</button>':''}
+        <button id="archiveBtn">Faction archive</button></div></header>
+      <div class="gt-lineup" aria-label="Draft order">${state.assignments.map((s,i)=>{
+        const current=i===seat,title=s.chosen?.name||(current?'Choosing now':'Awaiting call');
+        return `<div class="${current?'gt-now':''}" style="--ink:${current?'#ffdd94':s.chosen?GalaxyProfiles.of(s.chosen).tint:'#88849b'}" ${current?'aria-current="step"':''}>
+          <i>${pad(i+1)}</i><div><b>${esc(playerName(s.playerIdx))}</b><span>${esc(title)}</span></div></div>`;
+      }).join('')}</div>
+      <div class="gt-heading"><small>Pick ${pad(seat+1)} / ${pad(state.players)}${a.speaker?' &nbsp; · &nbsp; Speaker':''}</small>
+        <h1>${esc(playerName(a.playerIdx))}<span>Choose your civilization</span></h1></div>
+      <div class="gt-options" style="--n:${a.options.length}">${a.options.map(card).join('')}</div>
+      <footer><div><button id="undoBtn" disabled>↶ Collins Mulligan</button>
+        <span id="gt-help" aria-live="polite">Select a faction to review your choice.</span></div>
+        <button id="confirmBtn" disabled>Lock in faction ›</button></footer>
+      </section>`;
+    if(saved)$('#gt-exit').onclick=exit;
+    const strip=stage.querySelector('.gt-lineup'),now=stage.querySelector('.gt-now');
+    strip.scrollLeft=now.offsetLeft-(strip.clientWidth-now.offsetWidth)/2;
+    window.scrollTo({top:0,behavior:'instant'});
+    const list=[...stage.querySelectorAll('canvas')];
+    function paint(i){
+      const el=list[i];
+      if(!el?.isConnected)return;
+      try{
+        const renderer=GalaxySpace.make(el,true,true);
+        try{renderer.set(GalaxyProfiles.of(a.options[i]),[],false)}finally{renderer.close()}
+      }catch(error){console.warn('Faction still unavailable',error)}
+      if(i+1<list.length)requestAnimationFrame(()=>paint(i+1));
+    }
+    requestAnimationFrame(()=>paint(0));
+  }
+  function highlight(name){
+    const help=$('#gt-help');
+    if(help)help.textContent=name+' selected. You can switch freely until lock-in.';
+  }
+  // A sandbox hand runs through the real pick, penalty and handoff functions.
+  // It never starts a session, deals from the real deck, or writes pick history.
+  function enter(){
+    if(state.phase!=='setup'||saved)return;
+    saved={...state};
+    const players=Math.max(2,Math.min(8,state.players));
+    const names=Array.from({length:players},(_,i)=>state.names[i]||['Joshua','Chris','Shane','Ashley','Kevin','Spencer','J.D.','Guest'][i]);
+    const front=['base-0','base-3','pok-6','te-3','base-6','pok-3','base-15','te-2','pok-0'];
+    const pool=front.map(id=>factions.find(f=>f.id===id)).concat(factions.filter(f=>f.exp!=='ds'&&!front.includes(f.id)));
+    const order=names.map((_,i)=>i);
+    Object.assign(state,{players,names,rehearsing:true,phase:'pick',current:0,selected:null,seed:'practice',picks:[],speakerOrder:order,
+      assignments:order.map(i=>({playerIdx:i,pos:i,speaker:i===0,chosen:null,options:[]})),factionDeck:pool,councilSessionId:null});
+    CouncilMulligan.clear();councilObserverReset();
+    document.body.classList.add('drafting');
+    $('#setupScreen').hidden=true;$('#stageScreen').hidden=false;
+    renderPick();
+  }
+  function exit(){
+    if(!saved)return;
+    CouncilMulligan.clear();
+    for(const key of Object.keys(state))if(!(key in saved))delete state[key];
+    Object.assign(state,saved);saved=null;councilObserverReset();
+    document.body.classList.remove('drafting');
+    $('#stageScreen').hidden=true;$('#stageScreen').innerHTML='';
+    $('#setupScreen').hidden=false;$('#gx-picks').focus();
+  }
+  $('#gx-picks').onclick=enter;
+  return {draw,highlight,exit};
+})();

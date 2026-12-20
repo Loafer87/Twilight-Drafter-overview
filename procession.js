@@ -199,11 +199,11 @@
   // One intervention per game. A shared mouse cannot identify its operator.
   const warned=new WeakSet();
   document.addEventListener('pointerover',e=>{
-    const button=e.target.closest('#undoBtn, #undoFinal');
+    const button=e.target.closest('#undoBtn, [data-appeal]');
     if(!button||button.disabled||warned.has(state.assignments)||e.pointerType==='touch')return;
-    const last=state.picks.at(-1);
-    if(!last)return;
-    const previous=councilFindProfile(councilLoadStore(),playerName(last.playerIdx));
+    const active=state.assignments[state.current];
+    if(!active||state.rehearsing)return;
+    const previous=councilFindProfile(councilLoadStore(),playerName(active.playerIdx));
     const address=key(previous?.displayName||'')==='chris'?'Christopher’s pick. Carefully now.':'Move the cursor away from the paperwork.';
     const timer=setTimeout(()=>{
       if(!button.isConnected||!button.matches(':hover')||button.disabled||warned.has(state.assignments))return;

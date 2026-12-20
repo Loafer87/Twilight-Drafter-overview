@@ -30,10 +30,8 @@ const councilObserverBaseSelectFaction=selectFaction;
 selectFaction=function(name){councilObserverSelect(name);return councilObserverBaseSelectFaction(name)};
 const councilObserverBaseConfirmSelection=confirmSelection;
 confirmSelection=function(){if(state.selected)councilObserverLock();return councilObserverBaseConfirmSelection()};
-const councilObserverBaseUndoPick=undoPick;
-undoPick=function(){const last=state.picks?.[state.picks.length-1];if(last)councilObserverUndo(last,'pick-screen');return councilObserverBaseUndoPick()};
 const councilObserverBaseRenderFinal=renderFinal;
-renderFinal=function(){const out=councilObserverBaseRenderFinal();councilObserverState().turn=null;const btn=$('#undoFinal'),original=btn?.onclick;if(btn&&original)btn.onclick=()=>{const last=state.picks?.[state.picks.length-1];if(last)councilObserverUndo(last,'final-screen');return original()};return out};
+renderFinal=function(){const out=councilObserverBaseRenderFinal();councilObserverState().turn=null;return out};
 const councilObserverBaseResetSetup=resetSetup;
 resetSetup=function(){window.CouncilPersonality.reset();councilObserverReset();return councilObserverBaseResetSetup()};
 
