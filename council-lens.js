@@ -71,7 +71,7 @@ window.CouncilLens=(()=>{
     frame=requestAnimationFrame(draw);
   }
   function active(){
-    return document.querySelector('#procession[open] .pc-sentinel, #galaxy[open] .council-lens, #mulliganRuling.open .council-lens, #mulliganAssassination.open .council-lens, #councilImpatience.open .council-lens, #councilIntel.open .intel-orb');
+    return document.querySelector('#procession[open] .pc-sentinel, #galaxy[open] .council-lens, #mulliganRuling.open .council-lens, #mulliganAssassination.open .council-lens, #councilImpatience.open .council-lens, #councilIntel.open .intel-orb, #setupView.active .cc-voice .council-lens');
   }
   function narration(source){listen(active(),source)}
   return {set,assessment,ceremony,stall,listen,stop,narration,active};

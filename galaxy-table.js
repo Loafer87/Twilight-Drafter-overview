@@ -87,7 +87,7 @@ window.GalaxyTable=(()=>{
   }
   // A sandbox hand runs through the real pick, penalty and handoff functions.
   // It never starts a session, deals from the real deck, or writes pick history.
-  function enter(){
+  function enter(demo=false){
     if(state.phase!=='setup'||saved)return;
     saved={...state};
     const players=Math.max(2,Math.min(8,state.players));
@@ -100,7 +100,15 @@ window.GalaxyTable=(()=>{
     CouncilMulligan.clear();councilObserverReset();
     document.body.classList.add('drafting');
     $('#setupScreen').hidden=true;$('#stageScreen').hidden=false;
-    renderPick();
+    if(demo){
+      state.assignments.forEach((a,i)=>{
+        const f=pool[i];
+        a.options=[f];a.chosen=f;
+        state.picks.push({playerIdx:i,pos:i,speaker:i===0,faction:f});
+      });
+      state.current=players;
+      CouncilChamber.show(CouncilChamber.plan());
+    }else renderPick();
   }
   function exit(){
     if(!saved)return;
@@ -126,6 +134,7 @@ window.GalaxyTable=(()=>{
     document.addEventListener('pointerdown',e=>{if(tools.classList.contains("gt-mixing")&&!tools.contains(e.target))toggle(false)});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
   }
-  $('#gx-picks').onclick=enter;
+  $('#gx-picks').onclick=()=>enter();
+  if($('#cc-demo'))$('#cc-demo').onclick=()=>enter(true);
   return {draw,highlight,exit};
 })();

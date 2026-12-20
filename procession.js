@@ -106,7 +106,7 @@
         sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
         line:prefix+toast+suffix});
     if(fruitOnly)return scenes;
-    const incident=callback(file,host);
+    const incident=window.ChamberForecasts?.callback(seats,recorded)||callback(file,host);
     if(incident)scenes.push(incident);
     for(const seat of seats){
       const {name,i,h,title,icon,line}=seat;

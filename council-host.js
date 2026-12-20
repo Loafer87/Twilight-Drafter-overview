@@ -19,7 +19,9 @@ function councilLocalOpening(ctx){
 function prepareCouncilOpening(){
   const ctx=councilOpeningContext();window.CouncilPersonality.live?.direct(ctx);const local=councilLocalOpening(ctx);
   const promise=councilRemoteReaction(ctx).catch(error=>({text:local,source:'local',reason:error?.name==='AbortError'?'timeout':String(error?.code||error?.message||'uplink_failed')}));
-  return {ctx,promise};
+  const incident=window.ChamberForecasts?.callback(ctx.players.map(p=>({id:p.playerId})),
+    councilLoadStore().sessions.filter(s=>s.status==='complete').sort((a,b)=>b.startedAt-a.startedAt));
+  return {ctx,promise:incident?promise.then(r=>({...r,text:incident.line+' '+r.text})):promise};
 }
 function councilVerdictContext(){
   const players=state.assignments.map((a,i)=>{
@@ -34,12 +36,14 @@ function councilLocalVerdict(ctx){
   const repeatLine=repeat?` ${repeat.name} has returned to ${repeat.faction}; the pattern-recognition subsystem has stopped pretending this is coincidence.`:'';
   return `All ${ctx.totalPlayers} delegations are locked. ${speaker.name} used first priority on ${speaker.faction}, which the Council will classify as either leadership or an early confession.${repeatLine} ${chaos.name} currently carries the highest provisional entertainment risk. Final ruling: grudges are authorized, excuses are not.`;
 }
-function prepareCouncilVerdict(){
+function prepareCouncilVerdict(chamber){
   const ctx=councilVerdictContext();window.CouncilPersonality.live?.direct(ctx);
-  if(window.CouncilGalaxy&&$('#gx-enabled').checked){
+  if(chamber){
+    ctx.tableLore.unshift('The Council has just filed these predictions. '+chamber.summary+' Give one short, profane justification tied to their locked factions. Respect these exact calls. All three are speculation. Do not read out a list or invent actual results. Keep it under 45 words.');
+  }else if(window.CouncilGalaxy&&$('#gx-enabled').checked){
     ctx.tableLore=[...(ctx.tableLore||[]),'Close with a short, specific prediction about a clash, bargain or betrayal between two named delegates based on their locked factions. Mark this clearly as speculation. No invented map positions, past incidents, scores or outcomes.'];
   }
-  const local=councilLocalVerdict(ctx);
+  const local=chamber?.summary||councilLocalVerdict(ctx);
   const promise=councilRemoteReaction(ctx).catch(error=>({text:local,source:'local',reason:error?.name==='AbortError'?'timeout':String(error?.code||error?.message||'uplink_failed')}));
   return {ctx,promise};
 }

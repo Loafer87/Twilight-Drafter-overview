@@ -48,15 +48,20 @@ function confirmSelection(){
     a.chosen=f;
     state.picks.push({playerIdx:a.playerIdx,pos:a.pos,speaker:Boolean(a.speaker),faction:f,memoryId,deckBeforeConfirm});
     recycleRejectedOptions(a,f,state.picks.length);state.selected=null;
-    const isFinal=state.current>=state.players-1,verdict=isFinal&&!trial?prepareCouncilVerdict():null;
+    const isFinal=state.current>=state.players-1;
+    // Prepare the closing speech while the last faction appears. Only file
+    // the predictions once the final player's appeal window has closed.
+    const chamber=isFinal&&window.CouncilChamber?.plan();
+    const verdict=isFinal&&!trial?prepareCouncilVerdict(chamber):null;
     const interruption=!trial&&window.CouncilPersonality.live?.incident(intel.ctx.player,intel.ctx.pickNumber,state.players);
     const advance=()=>{
       if(state.assignments[state.current]!==a||a.chosen!==f)return;
       state.current++;
-      if(isFinal&&trial)GalaxyTable.exit();else if(isFinal)renderFinal();else renderPick();
+      if(chamber)CouncilChamber.show(chamber,verdict);
+      else if(isFinal&&trial)GalaxyTable.exit();else if(isFinal)renderFinal();else renderPick();
     };
     if(cinematic){
-      window.CouncilGalaxy.transmit({intel,achievement,interruption,verdict,trial},advance);
+      window.CouncilGalaxy.transmit({intel,achievement,interruption,verdict:chamber?null:verdict,chamber:Boolean(chamber),trial},advance);
       return;
     }
     const result=await intel.promise;
@@ -65,7 +70,7 @@ function confirmSelection(){
       if(state.phase!=='pick'||state.assignments[state.current]!==a)return;
     }
     showCouncilIntelligence(result,intel.ctx,achievement,async()=>{
-      if(!verdict){advance();return}
+      if(!verdict||chamber){advance();return}
       state.phase='verdict';
       const finalResult=await verdict.promise;
       if(state.phase==='verdict')showCouncilVerdict(finalResult,verdict.ctx,advance);

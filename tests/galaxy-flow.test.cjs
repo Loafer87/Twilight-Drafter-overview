@@ -33,7 +33,7 @@ function rig(names){
   context.councilAchievementSpeech=a=>a.title;
   const run=s=>vm.runInContext(s,context);
   for(const name of ['data','core','council-ai','council-memory','council-host','council-ui-dynamic','council-lore',
-      'draft','council-archive','council-context','council-personality','council-lens','council-impatience','council-observer','procession','council-admin','tribunal','council-mulligan','council-achievement-polish','galaxy-profiles','galaxy'])
+      'draft','council-archive','council-context','council-personality','council-lens','council-impatience','council-observer','procession','council-admin','tribunal','council-mulligan','council-achievement-polish','galaxy-profiles','galaxy','chamber-forecasts','chamber'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'),context,{filename:name+'.js'});
   run("state.seed='council-test'");
   return {run,node,click:id=>node(id).onclick(),frame:()=>node('.pc-frame').innerHTML};
@@ -251,4 +251,64 @@ test('a minimal base pool never repeats a surrendered card for a five-choice fin
        Tribunal.release(last,p);Tribunal.deal(last)`);
   assert.equal(run('last.options.length'),5);
   assert.equal(run('last.options.some(f=>p.rejected.includes(f.name))'),false);
+});
+
+test('chamber files only the accepted last hand, tracks corrections and backs down next night',async()=>{
+  const {click,lock,handoff,run,node}=await seating(false,true);
+  lock();handoff();lock();handoff();lock();
+  assert.equal(run('councilCurrentSession().forecasts'),undefined);
+  const erased=run('state.picks.at(-1).faction.name');
+  click('[data-appeal]');click('button');lock();handoff();
+  assert.match(node('#stageScreen').innerHTML,/The Council Chamber/);
+  assert.equal(run('councilCurrentSession().forecasts.length'),3);
+  assert.equal(run('new Set(councilCurrentSession().forecasts.map(x=>x.faction)).size'),3);
+  assert.ok(!run('councilCurrentSession().forecasts.map(x=>x.faction)').includes(erased));
+  run(`const F=ChamberForecasts, first=councilCurrentSession(), saved=JSON.stringify(first.forecasts);
+    const who=i=>first.players.find(p=>p.faction===first.forecasts[i].faction).profileId;
+    councilPushSharedBanana=()=>{};
+    const seal=(i,extra)=>councilCompleteSession(first.id,{winnerId:who(i),chamberResults:extra});
+    const wrong=seal(2,{betrayal:'none',disaster:first.forecasts[0].faction});CouncilChamber.refresh(wrong)`);
+  assert.match(node('#stageScreen').innerHTML,/0 \/ 3 correct/);
+  assert.match(run('F.recap(wrong)'),/minutes destroyed/);
+  assert.match(run('F.archive(wrong)'),/0 \/ 3 correct/);
+  assert.equal(run('F.callback([], [wrong])'),null);
+  assert.equal(run('F.callback(first.players.map(p=>({id:p.profileId})),[wrong]).line'),run('F.recap(wrong)'));
+  run('const fixed=seal(0,{betrayal:"",disaster:""});CouncilChamber.refresh(fixed)');
+  assert.equal(run('JSON.stringify(councilCurrentSession().forecasts)===saved'),true);
+  assert.equal(run('F.judge(fixed).graded'),1);
+  assert.equal(run('F.judge(fixed).hits'),1);
+  assert.match(node('#stageScreen').innerHTML,/1 \/ 1 correct/);
+  assert.equal(run('F.archive({...fixed,forecasts:null})'),'');
+  assert.equal(run('F.fields({...fixed,forecasts:null})'),'');
+});
+test('chamber supports every table size without mutating the draft or duplicating calls at 3+',async()=>{
+  const {run}=rig(['A','B','C']);
+  for(let n=2;n<=8;n++){
+    assert.ok(run(`(()=>{
+      const rows=factions.slice(-${n}).map((f,i)=>({f,name:'Delegate '+i}));
+      const before=JSON.stringify(rows),out=ChamberForecasts.make(rows,'seed');
+      return new Set(out.map(x=>x.faction)).size===Math.min(${n},3)&&rows.every(r=>r.f)&&
+        before===JSON.stringify(rows)&&JSON.stringify(out)===JSON.stringify(ChamberForecasts.make(rows,'seed'));
+    })()`));
+  }
+});
+test('demo results stay in memory, close cancels pending audio, and names are escaped',async()=>{
+  const {run,node,click}=rig(['<img>','Beta','Gamma']);
+  run(`state.names=['<img>','Beta','Gamma'];state.rehearsing=true;state.players=3;
+    state.assignments=state.names.map((name,i)=>({playerIdx:i}));
+    state.picks=state.names.map((name,i)=>({playerIdx:i,speaker:i===0,faction:factions[i]}));
+    let plays=0;const prior=JSON.stringify(councilLoadStore());
+    councilVoiceEnabled=true;councilSpeak=()=>plays++;
+    const sample=CouncilChamber.plan();CouncilChamber.show(sample);
+    GalaxyTable={exit:()=>{}};`);
+  assert.match(node('#stageScreen').innerHTML,/&lt;img&gt;/);
+  assert.doesNotMatch(node('#stageScreen').innerHTML,/<img>/);
+  assert.equal(run('sample.holder'),'Beta');
+  click('#newDraft');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(run('plays'),0);
+  run(`councilVoiceEnabled=false;CouncilChamber.show(sample);
+    CouncilChamber.refresh({...sample.session,status:'complete',winnerId:'demo-0',winnerName:'<img>'});`);
+  assert.match(node('#stageScreen').innerHTML,/Change sample result/);
+  assert.equal(run('prior===JSON.stringify(councilLoadStore())'),true);
 });

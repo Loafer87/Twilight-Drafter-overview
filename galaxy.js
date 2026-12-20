@@ -191,7 +191,7 @@ window.CouncilGalaxy=(()=>{
       read.hidden=!chart||(!active&&!councilVoiceEnabled)||Boolean(startProgram&&!active);
       if(active&&!active.mode)read.hidden=true;
       if(active)read.textContent=skipLine?(active.ack?'Duly acknowledged':'Skip line'):'Replay Council';
-      next.textContent=program?.trial&&rows.length===total?'End rehearsal':live?(program?.verdict?'Council chamber ›':'Summon next delegation ›'):mode==='brief'?'Return to chamber':
+      next.textContent=program?.chamber?'Council chamber ›':program?.trial&&rows.length===total?'End rehearsal':live?(program?.verdict?'Council chamber ›':'Summon next delegation ›'):mode==='brief'?'Return to chamber':
         rows.length<total?'Next faction ›':split?'Back to setup':'Full briefing ›';
       dialog.classList.toggle('gx-chart',chart);
       pins.inert=!chart;
