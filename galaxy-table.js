@@ -1,4 +1,4 @@
-// The drafting table uses still frames from the same renderer as the reveal.
+// Use the archive portraits for recognition. The orbital stills cover missing artwork.
 window.GalaxyTable=(()=>{
   const esc=councilUiEsc,pad=n=>String(n).padStart(2,'0');
   let saved=null,redraw=null,resizeTimer;
@@ -11,6 +11,7 @@ window.GalaxyTable=(()=>{
     return `<article class="faction-card gt-choice" style="--ink:${p.tint}" data-faction="${esc(f.name)}">
       <div class="gt-window">
         <canvas aria-hidden="true"></canvas>
+        ${f.portrait?.url?`<img class="gt-portrait" alt="" decoding="async" src="${esc(f.portrait.url)}" style="object-position:${esc(f.portrait.position||'50% 20%')}" />`:''}
         <small>${esc(E[f.exp].short)}</small><span class="gt-check" aria-hidden="true">✓</span>
       </div>
       <div class="gt-caption">
@@ -41,20 +42,36 @@ window.GalaxyTable=(()=>{
     strip.scrollLeft=now.offsetLeft-(strip.clientWidth-now.offsetWidth)/2;
     window.scrollTo({top:0,behavior:'instant'});
     const list=[...stage.querySelectorAll('canvas')];
+    const frames=list.map(el=>el.parentElement.querySelector('.gt-portrait'));
+    // Only run the fallback renderer for a missing, slow or broken portrait.
+    const fallback=new Set();
     function paint(i){
       const el=list[i];
-      if(!el?.isConnected||!el.clientWidth)return;
+      if(!el.isConnected||!el.clientWidth)return;
       try{
         const renderer=GalaxySpace.make(el,true,true);
         try{renderer.set(GalaxyProfiles.of(a.options[i]),[],false)}finally{renderer.close()}
       }catch(error){console.warn('Faction still unavailable',error)}
-      if(i+1<list.length)requestAnimationFrame(()=>paint(i+1));
     }
+    frames.forEach((img,i)=>{
+      function showStill(){
+        if(fallback.has(i)||!list[i].isConnected)return;
+        fallback.add(i);requestAnimationFrame(()=>paint(i));
+      }
+      if(!img){showStill();return}
+      function failed(){img.remove();showStill()}
+      if(img.complete){if(!img.naturalWidth)failed();return}
+      const timer=setTimeout(showStill,1600);
+      img.addEventListener('error',()=>{clearTimeout(timer);failed()},{once:true});
+      img.addEventListener('load',()=>{
+        clearTimeout(timer);fallback.delete(i);
+        list[i].width=0;
+      },{once:true});
+    });
     redraw=()=>{
       if(!list[0]?.isConnected){redraw=null;return}
-      if(list[0].clientWidth)requestAnimationFrame(()=>paint(0));
+      if(list[0].clientWidth)fallback.forEach(i=>requestAnimationFrame(()=>paint(i)));
     };
-    redraw();
   }
   function highlight(name){
     const help=$('#gt-help');
