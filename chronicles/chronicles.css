@@ -14,6 +14,7 @@ body:has(#chronicles[open]){overflow:hidden}
 #chronicles button:disabled{opacity:.6;cursor:default}
 #chronicles button[hidden]{display:none}
 #chronicles button.gc-primary,#chronicles [data-next]{background:linear-gradient(120deg,#ffe6a8,#d5a751);color:#170f08}
+#chronicles button[data-next]:hover,#chronicles button.gc-primary:hover{color:#170f08;filter:brightness(1.06)}
 #chronicles :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .gc-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .gc-desk{margin:0 auto;display:grid;grid-template-columns:minmax(290px,30%) minmax(0,1fr);gap:4%;max-width:1560px;padding:2.5em 4% 5em}

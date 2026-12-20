@@ -90,9 +90,16 @@ window.GazettePress=(()=>{
    center(issue.lead,610,157,roman,'bold',ink);
    center(issue.deck,687,51,roman,'italic');
    bar(728,3);
-   engrave(c,65,757,1070,690,image);
-   bar(1447,8,65,1070,red);
-   print((image?'IMPERIAL PORTRAIT':'IMPERIAL EDITION')+'    /    '+(issue.winner.faction||issue.winner.name).toUpperCase(),65,1502,1060,34,sans);
+   const honours=issue.awards.slice(0,2).map(a=>a.title+' · '+a.names).join('     ✦     ');
+   const trim=honours?64:0;
+   engrave(c,65,757,1070,690-trim,image);
+   bar(1447-trim,8,65,1070,red);
+   print((image?'IMPERIAL PORTRAIT':'IMPERIAL EDITION')+'    /    '+(issue.winner.faction||issue.winner.name).toUpperCase(),65,1502-trim,1060,34,sans);
+   if(honours){
+     bar(1457,1,65,1070,rule);
+     print('HONOURS',65,1506,165,34,sans,'bold','left',red);
+     print(honours,238,1506,896,36,roman,'italic');
+   }
    bar(757,750,1162,2,rule);
    const x=1194,w=540;
    bar(757,63,x,w);print('FINAL STANDINGS',x+18,802,385,39,sans,'bold','left',paper);

@@ -17,6 +17,20 @@ window.ChronicleRecord=(()=>{
   'A promise survived contact with a better offer. The museum would like to borrow it.',
   'The grievance department has stamped the account paid. A new file has been opened in the opposite direction.'
  ];
+ const lateEdition=[
+  'Both sides agree that the deal was binding. Where they differ is on whom it was supposed to bind.',
+  'Our naval correspondent is now our underwater correspondent. The change is effective immediately.',
+  'A new tariff has been introduced on the privilege of continuing to own your own things.',
+  'The keys to the capital have changed hands. The locksmith has once again won the real economic victory.',
+  'The strategy committee has requested a transcript of the exact moment this started sounding like a good idea.',
+  'The delegation insists it was just thinking. Archaeologists hope to recover evidence of a second thought.',
+  'The royal guard has purchased a decoy banana. It remains unclear which one they are currently guarding.',
+  'After lengthy deliberations the judges reached a unanimous decision to check the internet.',
+  'A joint statement promises full cooperation. A separate statement asks what the other party has offered.',
+  'The rescue was so unexpected that the survivors initially assumed it was a second attack.',
+  'Diplomats are calling this a worrying precedent. What happens if people start expecting it?',
+  'Revenge has been served cold. The kitchen regrets the delay and will be adding a mandatory gratuity.'
+ ];
  const date=t=>t?new Date(t).toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}):'Undated';
  const pad=n=>String(n).padStart(2,'0');
  const time=t=>t?new Date(t).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}):'';
@@ -61,7 +75,8 @@ window.ChronicleRecord=(()=>{
      if(e.status!=='aired'||e.confirmed!==true||!p||!verbs[k])continue;
      const targeted=[0,2,8,9,10,11].includes(k);
      const title=targeted&&!q?p.name+' · '+CrewLedger.labels[k]:p.name+' '+verbs[k]+(targeted?' '+q.name:'');
-     const item={title,kind:k,round:e.round,section:rubrics[k],body:jokes[k],faction:p.faction,at:e.at||e.airedAt,line:e.line||''};
+     const body=(number+reports.length)%2?lateEdition[k]:jokes[k];
+     const item={title,kind:k,round:e.round,section:rubrics[k],body,faction:p.faction,at:e.at||e.airedAt,line:e.line||''};
      reports.push(item);
      add(item.at,'Confirmed report',title,e.award||'',item.line,p.faction,e.round);
    }
@@ -89,9 +104,13 @@ window.ChronicleRecord=(()=>{
    const facts={kinds:reports.map(e=>e.kind).slice(0,24),fruit,appeals:appeals.length};
    const stamp=JSON.stringify(facts);
    const copy=s.press?.stamp===stamp?s.press:null;
-   const text=copy?.line||'The opposition has asked for a recount. Our office will be delighted to consider it as soon as someone puts all the plastic away.';
+   const text=copy?.line||[
+     'The opposition has asked for a recount. Our office will be delighted to consider it as soon as someone puts all the plastic away.',
+     'The winner called it a long-term strategy. Strangely enough, every single losing delegation used exactly the same words.',
+     'History is written by the victors. We have made a small exception for the people who were actually paying attention.'
+   ][number%3];
    const lead=winner.name.toUpperCase()+[' TAKES THE THRONE',' CROWNED EMPEROR',' RULES THE GALAXY'][(number-1)%3];
-   const deck=(winner.faction||'The winning delegation')+(winner.vp!=null?' triumphs with '+winner.vp+' victory points':' prevails')+(duration?' after '+duration+' at the table':'')+'.';
+   const deck=winner.name+' led '+(winner.faction||'the winning delegation')+' to victory'+(winner.vp!=null?' with '+winner.vp+' VP':'')+(duration?' after '+duration+' at the table':'')+'.';
    const columns=[];
    const seen=new Set();
    for(const r of reports){

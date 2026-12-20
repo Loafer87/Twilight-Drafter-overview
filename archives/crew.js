@@ -20,7 +20,9 @@
    let holder=1;
    const sessions=[1,1,4,4,0,0].map((w,i)=>{
      const vp=players.map((p,j)=>j===w?10:4+(7*i+j)%6),prior=holder;holder=w;
-     const log=[[0,1,2],[9,0,3],[10,3,0],[2,4,5],[11,2,1],[5,1,null]].filter((entry,k)=>k!==3||i===4).map(([kind,seat,other],j)=>({kind,seat,other,status:'aired',confirmed:true,round:j+1}));
+     const scenes=[[0,1,2],[9,0,3],[10,3,0],[11,2,1],[5,1,null]];
+     if(i===4)scenes.splice(3,0,[2,4,5]);
+     const log=scenes.slice(i%5).concat(scenes.slice(0,i%5)).map(([kind,seat,other],j)=>({kind,seat,other,status:'aired',confirmed:true,round:j+1}));
      const id='trial'+i,startedAt=new Date(2026,5+i,14,12,4).getTime(),started=startedAt+24*60000;
      const ticks=Array.from({length:7},(_,r)=>({at:started+r*70*60000,round:Math.min(6,r+1),vp:vp.map((n,j)=>r===6?n:Math.max(0,Math.round(n*r/6)+(j===1&&r===4?2:0)))}));
      log.forEach((e,j)=>{
@@ -211,4 +213,10 @@
      if(confirm('Permanently remove all local Season 1 results and profiles?')){councilWipeAllMemory();councilRenderArchive()}
    };
  };
+ function previewPress(){
+   if(location.hash!=='#gazette'||document.querySelector('dialog[open]')||document.body.classList.contains('drafting'))return;
+   switchView('history');GalacticChronicles.archive(true,sample());
+ }
+ window.addEventListener('hashchange',previewPress);
+ previewPress();
 })();
