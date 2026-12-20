@@ -34,9 +34,9 @@ window.ChamberForecasts=(()=>{
     const choose=list=>list[Math.floor(rng()*list.length)];
     const calls=[];
     for(let k=0;k<3;k++){
-      const pool=rows.filter(r=>!calls.some(c=>c.faction===r.f.name)||k>=rows.length&&r.f.name!==calls[k-1].faction);
+      const pool=rows.filter(r=>!calls.some(c=>c.faction===r.f.name)||k>=rows.length&&r.f.name!==calls[0].faction);
       const weights=pool.map(({f,speaker,holder,history:h,tribunal:t})=>{
-        if(k===0)return 1+Number(speaker)*.35+Number(holder)*.45+Math.min(1,(h?.wins||0)/((h?.games||0)+2))+Math.min(.5,(h?.factions?.[f.name]||0)*.14);
+        if(k===0)return 1+Number(!!speaker)*.35+Number(!!holder)*.45+Math.min(1,(h?.wins||0)/((h?.games||0)+2))+Math.min(.5,(h?.factions?.[f.name]||0)*.14);
         if(k===1)return 1+Number(['Political','Economic','High Skill'].includes(f.tag))*.6+Number(['base-8','base-16','base-6'].includes(f.id))*.65;
         return 1+(t?.second?1.8:t?.used?1:0)+Number(f.tag==='High Skill')*.6;
       });
@@ -78,14 +78,29 @@ window.ChamberForecasts=(()=>{
     const present=new Set(seats.map(p=>p.id).filter(Boolean));
     const game=recorded.find(s=>s.forecasts?.length===3&&s.players.filter(p=>present.has(p.profileId)).length>=2&&present.has(s.winnerId));
     if(!game)return null;
-    const {hits,graded}=judge(game);
-    return {tag:'Council predictions  ·  '+hits+' / '+graded+' correct',title:hits===graded?'As I predicted':'A minor correction',line:recap(game),icon:'compass',mood:hits===graded?'intrigued':'irritated'};
+    const {calls,hits,graded}=judge(game);
+    const [winner,traitor,disaster]=calls;
+    if(!winner.actual)return null;
+    const title=hits===graded?'As I predicted':'A minor correction';
+    let line;
+    if(!winner.hit&&disaster.name===winner.actual){
+      line=winner.actual+', congratulations. Last session I named you the biggest disaster. Then you won. I’ve moved the word disaster to my own file.';
+    }else if(!winner.hit){
+      line='Before we start, a correction. I had '+winner.name+' down to win. '+winner.actual+' won instead. The clerk responsible for that forecast has been promoted to scapegoat.';
+    }else if(traitor.hit){
+      line='I predicted '+winner.name+' would win and '+traitor.name+' would break the first deal. Both happened. '+traitor.name+', why the hell did they trust you?';
+    }else if(disaster.hit){
+      line='The last time I backed '+winner.name+' and flagged '+disaster.name+' as a disaster, both delivered. One of you may put that on a résumé.';
+    }else{
+      line='My previous pick for the throne was '+winner.name+'. Correct. I have scheduled a moment of silence for everyone who laughed at the time.';
+    }
+    return {tag:'Council predictions  ·  '+hits+' / '+graded+' correct',title,line,icon:'compass',mood:hits===graded?'intrigued':'irritated'};
   }
   function archive(s){
     if(!s.forecasts?.length)return '';
     const {calls,hits,graded}=judge(s);
     return `<details class="cc-archive"><summary>Council predictions · ${graded?hits+' / '+graded+' correct':'On record'}</summary>
-      ${calls.map(c=>`<p><b>${c.label}</b> · ${esc(c.name)} ${c.hit===null?'':c.hit?' · Correct':' · Actual pick · '+esc(c.actual)}</p>`).join('')}
+      ${calls.map(c=>`<p><b>${c.label}</b> · ${esc(c.name)} ${c.hit===null?'':c.hit?' · Correct':' · Actual · '+esc(c.actual)}</p>`).join('')}
       ${graded?'<blockquote>'+esc(recap(s))+'</blockquote>':''}</details>`;
   }
   function fields(s){

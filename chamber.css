@@ -101,3 +101,13 @@ body:has(#setupView.active .cc-room) .tools .tool{border:0;background:none;box-s
  .cc-room footer button{flex:auto}
  .cc-sample{padding:20px}
 }
+@media(max-width:900px){
+ body:has(#setupView.active .cc-room) .tools{position:relative;z-index:5;justify-content:center;width:100%;gap:6px}
+ body:has(#setupView.active .cc-room) .tools :is(.music-volume-control,.voice-volume-control){display:none}
+ body:has(#setupView.active .cc-room) #gt-mix{display:block;padding:4px 6px;background:transparent;border:0;color:#f6dea4;text-transform:uppercase;font:700 13px Rajdhani,sans-serif}
+ body:has(#setupView.active .cc-room) .gt-mixing :is(.music-volume-control,.voice-volume-control){position:absolute;display:flex;justify-content:space-between;left:50%;transform:translateX(-50%);top:100%;width:min(82vw,275px);height:46px;background:#090918;border-radius:4px;opacity:1}
+ body:has(#setupView.active .cc-room) .gt-mixing .voice-volume-control{top:calc(100% + 46px)}
+ body:has(#setupView.active .cc-room) .gt-mixing input{width:60%}
+}
+.record-form:has(#cc-betrayal){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:580px){.record-form:has(#cc-betrayal){grid-template-columns:1fr}}

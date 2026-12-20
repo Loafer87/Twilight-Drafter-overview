@@ -272,7 +272,10 @@ test('chamber files only the accepted last hand, tracks corrections and backs do
   assert.match(run('F.recap(wrong)'),/minutes destroyed/);
   assert.match(run('F.archive(wrong)'),/0 \/ 3 correct/);
   assert.equal(run('F.callback([], [wrong])'),null);
-  assert.equal(run('F.callback(first.players.map(p=>({id:p.profileId})),[wrong]).line'),run('F.recap(wrong)'));
+  const correction=run('F.callback(first.players.map(p=>({id:p.profileId})),[wrong]).line');
+  assert.notEqual(correction,run('F.recap(wrong)'));
+  assert.match(correction,/my own file/);
+  assert.ok(correction.includes(run('wrong.winnerName')));
   run('const fixed=seal(0,{betrayal:"",disaster:""});CouncilChamber.refresh(fixed)');
   assert.equal(run('JSON.stringify(councilCurrentSession().forecasts)===saved'),true);
   assert.equal(run('F.judge(fixed).graded'),1);
@@ -310,5 +313,10 @@ test('demo results stay in memory, close cancels pending audio, and names are es
   run(`councilVoiceEnabled=false;CouncilChamber.show(sample);
     CouncilChamber.refresh({...sample.session,status:'complete',winnerId:'demo-0',winnerName:'<img>'});`);
   assert.match(node('#stageScreen').innerHTML,/Change sample result/);
+  click('#cc-next-night');
+  const opening=node('#cc-line').textContent;
+  assert.match(opening,/<img>/);
+  click('#cc-next-night');
+  assert.notEqual(node('#cc-line').textContent,opening);
   assert.equal(run('prior===JSON.stringify(councilLoadStore())'),true);
 });

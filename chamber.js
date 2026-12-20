@@ -15,7 +15,13 @@ window.CouncilChamber=(()=>{
     });
     const forecasts=F.make(rows,state.seed);
     const [w,b,d]=forecasts.map(c=>rows.find(r=>r.f.name===c.faction).name);
-    const summary='I’m backing '+w+' to win. '+b+' breaks the first deal. '+d+' will be explaining what went wrong for the entire drive home.';
+    const reads=[
+      'I’m backing '+w+' to win. '+b+' breaks the first deal. '+d+' will be explaining what went wrong for the entire drive home.',
+      'The throne goes to '+w+'. I give '+b+' one handshake before the first betrayal. '+d+', I’ve already opened an incident report.',
+      w+' takes the crown. '+b+' sells out a friend. '+d+' will soon be using the phrase, technically, that was legal.',
+      'My money is on '+w+'. Get any deal with '+b+' in writing. And '+d+', the disaster relief fund is not a personal account.'
+    ];
+    const summary=reads[hashSeed(state.seed+'|closing')%reads.length];
     const players=rows.map((r,i)=>({profileId:r.id,name:r.name,faction:r.f.name,speaker:r.speaker,order:i+1}));
     return {rows,trial,forecasts,summary,holder:holder?.displayName||rows.find(r=>r.holder)?.name,
       session:{players,forecasts,status:'drafted'}};
@@ -66,7 +72,7 @@ window.CouncilChamber=(()=>{
   }
   function refresh(s){
     if(!current)return;
-    stop();current.session=s;
+    stop();current.session=s;current.previewOpening=false;
     current.line=F.recap(s)||current.summary;
     const score=F.judge(s);
     current.mood=score.hits===score.graded?'intrigued':'irritated';
@@ -81,7 +87,7 @@ window.CouncilChamber=(()=>{
     const fruit=holder&&councilNormalizeName(r.name)===councilNormalizeName(holder);
     const flags=[r.speaker?'Speaker':'',fruit?'Golden Banana':'',winner?'Winner':''].filter(Boolean);
     return `<button type="button" class="cc-seat ${winner?'cc-winner':''}" style="--ink:${tint};--seat:${i}" data-cc-seat="${i}">
-      <span class="cc-portrait"><span class="cc-monogram">${esc(initials(f.name))}</span>
+      <span class="cc-portrait"><span class="cc-monogram" aria-hidden="true">${esc(initials(f.name))}</span>
       ${f.portrait?.url?`<img alt="" src="${esc(f.portrait.url)}" style="object-position:${esc(f.portrait.position||'center')}">`:''}</span>
       <span class="cc-rank">${String(i+1).padStart(2,'0')}</span>
       <span class="cc-info"><small>${flags.join(' · ')}</small><strong>${esc(r.name)}</strong><span>${esc(f.name)}</span></span>
@@ -144,7 +150,7 @@ window.CouncilChamber=(()=>{
         <p id="cc-line" aria-live="polite">${esc(line)}</p><button id="cc-read">Hear Council</button></section>
       <footer><div><button id="cc-galaxy">Galaxy briefing</button><button id="copyRoster">Copy roster</button>
         ${trial?'':'<button id="copyLinkFinal">Copy draft link</button>'}</div>
-        <div><button id="newDraft">${trial?'End rehearsal':'New draft'}</button>
+        <div>${trial&&done?'<button id="cc-next-night">Preview next opening</button>':''}<button id="newDraft">${trial?'End rehearsal':'New draft'}</button>
         <button id="sessionCloseBtn" class="cc-primary">${trial?done?'Change sample result':'Rehearse result':done?'Edit game result':'Record game result'} ›</button></div></footer></section>`;
     stage.querySelectorAll?.('[data-cc-seat]').forEach(b=>{
       b.onclick=()=>{stop();openFaction(rows[Number(b.dataset.ccSeat)].f.name)};
@@ -154,6 +160,16 @@ window.CouncilChamber=(()=>{
     $('#cc-galaxy').onclick=()=>{stop();CouncilGalaxy.brief()};
     $('#copyRoster').onclick=copy;
     if(!trial)$('#copyLinkFinal').onclick=()=>copyText(draftUrl(),'Draft link copied');
+    if(trial&&done)$('#cc-next-night').onclick=()=>{
+      stop();
+      const opening=current.previewOpening=!current.previewOpening;
+      const incident=F.callback(s.players.map(p=>({id:p.profileId})),[s]);
+      current.line=opening?incident.line:F.recap(s);
+      current.mood=opening?incident.mood:graded===hits?'intrigued':'irritated';
+      $('#cc-line').textContent=current.line;
+      $('#cc-next-night').textContent=opening?'Back to result':'Preview next opening';
+      if(councilVoiceEnabled)play();
+    };
     $('#newDraft').onclick=leave;
     $('#cc-read').onclick=play;
     $('#sessionCloseBtn').onclick=()=>{stop();if(trial)demoForm();else if(s.id)councilOpenSessionForm(s.id);else toast('Session unavailable on this device')};
