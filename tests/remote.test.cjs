@@ -32,11 +32,11 @@ function table(){
   const g={practice:true,room:'table',host:'tv-only',form:'report',calls:[],vp:[0,1],round:1,started:Date.now(),pace:30,asides:0,quiet:true,
     roster:[{name:'A',faction:'First'},{name:'B',faction:'Second'}],
     log:[{seat:1,number:1,kind:5,note:'Test report',status:'queued',round:1}]};
-  const env={console,AbortSignal,councilEscape:String,CouncilQR:()=>'',CouncilLens:{set(){}},CouncilConsole:{attach:r=>{remote=r}},
+  const env={console,AbortSignal,musicOn:false,councilVoiceEnabled:false,councilStopVoice(){},hushScore(){},councilEscape:String,CouncilQR:()=>'',CouncilLens:{set(){}},CouncilConsole:{attach:r=>{remote=r}},
     document:{createElement:()=>el('root'),body:{append(){}}},$:el,sessionStorage:{getItem:()=>JSON.stringify(g),setItem(){}},
     factions:[],setInterval(){},setTimeout(){},clearTimeout(){},toggleFullscreen(){},fetch:async()=>({ok:true,json:async()=>({})})};
   env.window=env;vm.createContext(env);
-  for(const file of ['incidents','host'])vm.runInContext(source(file),env);
+  for(const file of ['incidents','director','signal','host'])vm.runInContext(source(file),env);
   el('#lc-resume').onclick();
   return {...remote,feed:el("root .lc-feed p")};
 }
@@ -55,4 +55,20 @@ test('stale commands, mismatched cases, invalid values and out of range seats ar
   for(const cmd of [{op:'step',i:0,delta:1,before:1},{op:'step',i:2,delta:1,before:0},
     {op:'step',i:'round',delta:3,before:1},{op:'dismiss',i:0,number:3,status:'queued'},
     {op:'setting',key:'pace',before:30,value:0},{op:'close'},{op:'stop',before:null}])assert.equal(run(cmd),false);
+});
+test('only a valid armed emergency fires, with no side effects on reports or points',()=>{
+  const {run,g,live}=table(),before=JSON.stringify([g.log,g.vp]);
+  const c={op:'cue',mode:'nuclear',i:1,kind:0};
+  assert.equal(run(c),false);
+  c.armed=true;
+  assert.equal(run({...c,i:10}),false);
+  assert.equal(run({op:'pad',key:'override'}),false);
+  assert.equal(run(c),true);
+  assert.equal(live().broadcast,'Negotiations suspended');
+  assert.equal(live().alert,'nuclear');
+  assert.equal(run({op:'pad',key:'warp'}),false);
+  assert.equal(run({op:'stop',before:live().air}),true);
+  assert.equal(live().air,null);assert.ok(live().cooling);
+  assert.equal(run(c),false);
+  assert.equal(JSON.stringify([g.log,g.vp]),before);
 });

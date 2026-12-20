@@ -158,7 +158,7 @@ window.LiveCouncil=(()=>{
       const special=cue||director?.incident(e);
       const mood=special?.mood||I.mood((tick-g.started)/60000,g.log.filter(x=>x.status==='aired').length,e?.kind);
       const turn=air={id:tick,style:special?.style};nextAir=tick+g.pace*1000;nextAside=tick+g.asides*60000;
-      let line=cue?.line||(e?c.line:I.aside(g,tick));
+      let line=cue?.line||special?.response||(e?c.line:I.aside(g,tick));
       if(!e&&!cue)g.lastAside=line;
       if(e&&g.ai){
         turn.writing=e;controls();
@@ -178,7 +178,7 @@ window.LiveCouncil=(()=>{
         if(!['queued','pending'].includes(e.status)){air=null;controls();return}
         Object.assign(e,{line,award:c.award,status:'aired',airedAt:Date.now()});persist();controls();
       }
-      // Historical evidence is local. Never attach it to the report or the joke-writing request.
+      // Add the callback for narration only, after storing the incident itself.
       if(special?.prefix)line=special.prefix+line;
       overlay.dataset.alert=special?.style||'';
       overlay.hidden=false;get('.lc-shell').inert=true;overlay.dataset.mood=mood;
@@ -218,7 +218,7 @@ window.LiveCouncil=(()=>{
           councilSpeak(speech,'achievement',()=>schedule(2000),reveal,fallback,Promise.resolve(bytes),'achievement-hijack');
         });
       };
-      schedule(42000,()=>{councilStopVoice();reveal();schedule(3400)});
+      schedule(42000,()=>{turn.audio?.abort();councilStopVoice();reveal();schedule(3400)});
       const lead=special?.style==='nuclear'?1460:special?.sound?560:0;
       const start=()=>councilSpeak(line,'pick',afterRoast,prepare,silent,null,'',mood);
       if(!lead)start();

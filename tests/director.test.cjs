@@ -30,7 +30,10 @@ test('real rivalries use confirmed completed games, stable profiles and current 
   report.confirmed=true;
   const d=api.open(g);
   assert.equal(d.incident(e).style,'rival');
-  assert.match(d.incident(e).prefix,/First extorted Second in round 4 of a previous game/);
+  const callback=d.incident(e).prefix;
+  assert.match(callback,/round 4 of a previous game/);
+  assert.match(callback,/extortion/i);
+  assert.doesNotMatch(callback,/First|Second/);
   assert.equal(d.incident({...e,other:2}).style,'news');
   assert.equal(d.incident({...e,kind:10}),null);
   assert.equal(d.cue({mode:'grudge',kind:0,i:2}),null);

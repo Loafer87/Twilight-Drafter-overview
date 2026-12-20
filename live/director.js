@@ -90,8 +90,18 @@ window.CouncilDirector=(()=>{
     function incident(e){
       if(!e||g.bulletins===false)return null;
       const rival=hostile.includes(e.kind)&&grudges().find(x=>x.a===e.seat&&x.b===e.other||x.b===e.seat&&x.a===e.other);
-      if(rival)return {style:'rival',sound:'duel',mood:'irritated',tag:'Rivalry alert · '+rival.title,
-        prefix:evidence(rival)+' '};
+      if(rival){
+        const offence={0:'a betrayal',2:'extortion',11:'an act of revenge'}[rival.kind];
+        const when='round '+rival.round+(rival.past?' of a previous game':' tonight');
+        const prefix=pick('callback',[
+          'I have the file right here. '+offence.charAt(0).toUpperCase()+offence.slice(1)+', '+when+'. ',
+          'Remember '+when+'? The Archives still have the paperwork on '+offence+'. ',
+          'Same two delegates. I last had this file open for '+offence+' in '+when+'. '
+        ]);
+        return {style:'rival',sound:'duel',mood:'irritated',tag:'Rivalry alert · '+rival.title,prefix,
+          response:e.kind===0&&rival.a===e.seat&&rival.kind===0?
+            name(e.other)+', did you really think the word promise meant something different this time?':null};
+      }
       if([0,1,3,6,11].includes(e.kind))return {style:'news',sound:'dispatch',tag:'Breaking news'};
       return null;
     }
