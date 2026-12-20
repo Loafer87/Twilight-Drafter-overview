@@ -27,6 +27,14 @@ test('season one keeps identities, aliases and the current Banana but resets all
  assert.equal(ctx.councilHistoryFor('id0').wins,1);assert.equal(ctx.councilHistoryFor('id1').lastGame.vp,6);
  assert.equal(local.get('ti4-council-store-v2'),old);
 });
+test('unused placeholders stay in admin files and return as soon as they play',()=>{
+ const {L}=rig();
+ const s={sessions:[],profiles:[...crew,{displayName:'test 1',id:'t'},{displayName:'Player 6',id:'p'},{displayName:'Tester',id:'real'}],achievements:{}};
+ assert.equal(L.build(s).players.length,4);
+ assert.equal(s.profiles.length,6);
+ s.sessions.push({status:'drafted',players:[{profileId:'p'}]});
+ assert.equal(L.build(s).byId.get('p').name,'Player 6');
+});
 test('only confirmed, aired, completed, non-practice events count and each session caps hostility',()=>{
  const {L}=rig();
  const a=game(1,[report(),report(),report(),{...report(),confirmed:false},{...report(),status:'dismissed'}]);

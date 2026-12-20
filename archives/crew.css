@@ -1,4 +1,6 @@
 #historyView #councilArchive[hidden]{display:none!important}
+.shell:has(#historyView.active)>.hero{display:none!important}
+.shell:has(#historyView.active)>.nav{margin-block:12px 30px}
 #crewArchive{--ca-line:#d8bd8d39;--ca-gold:#ffe1a2;--ca-cyan:#79eee1;max-width:1380px;margin:0 auto 38px;color:#fff0d6;font:600 clamp(16px,1.18vw,22px)/1.38 Rajdhani,sans-serif;overflow-wrap:anywhere}
 #crewArchive :is(h1,h2,h3,h4,p){margin:0}
 #crewArchive :is(h1,h2,h3,h4){font:700 1.14em/1.13 Cinzel,serif;letter-spacing:-.02em;text-wrap:balance}
@@ -83,6 +85,7 @@
  .ca-orbit,.ca-duo{grid-template-columns:1fr}
  .ca-vault{grid-template-columns:repeat(2,1fr)}
  #crewArchive nav{flex-wrap:nowrap;overflow-x:auto}
+ #crewArchive nav button{flex:none}
  .ca-hero img{opacity:.4;width:85%}
  .ca-hero>div{max-width:100%}
  #crewArchive .ca-stats small{font-size:10px;letter-spacing:.05em}

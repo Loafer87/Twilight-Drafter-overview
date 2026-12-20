@@ -130,6 +130,7 @@
    cv.toBlob(blob=>{if(blob)download(blob,s?'game-night.png':'player-dossier.png')});
  }
  function render(){
+   const railOffset=root.querySelector('.ca-rail')?.scrollLeft||0;
    book=demo?sample():councilLoadStore();data=L.build(book);
    selected=data.byId.get(person)||data.players[0];person=selected?.id||'';
    const admin=document.querySelector('#councilArchive');admin.hidden=page!==5||demo;
@@ -139,6 +140,14 @@
     '<nav aria-label="Archive sections">'+pages.map((t,i)=>demo&&i>4?'':button('page'+i,t,i===page?'chosen':'')).join('')+'</nav>'+
     '<div class="ca-body '+(side?'split':'')+'">'+(side?rail():'')+'<div class="ca-main">'+html+'</div></div>';
    const select=root.querySelector('select');if(select)select.onchange=()=>{partner=data.players[+select.value].id;render()};
+   const railEl=root.querySelector('.ca-rail');
+   if(railEl)railEl.scrollLeft=railOffset;
+   for(const el of root.querySelectorAll('nav .chosen,.ca-rail .chosen')){
+     const container=el.parentElement;
+     if(container.scrollWidth<=container.clientWidth)continue;
+     const a=el.getBoundingClientRect(),b=container.getBoundingClientRect();
+     container.scrollLeft+=Math.min(0,a.left-b.left)+Math.max(0,a.right-b.right);
+   }
  }
  function syncUI(){
    if(demo)return;
@@ -146,6 +155,11 @@
    const panel=root.querySelector('#ca-cloud');if(panel&&!C.stateOf().running)panel.innerHTML=syncPanel();
  }
  window.addEventListener('crew-sync',syncUI);
+ document.querySelector('.shell>.nav')?.addEventListener('click',e=>{
+   if(demo&&e.target.closest('[data-view]:not([data-view="history"])')){
+     demo=false;page=0;person=partner='';
+   }
+ });
  root.onclick=async e=>{
    const hit=e.target.closest('[data-action]');if(!hit)return;
    const key=hit.dataset.action,[,verb,n,m]=key.match(/^([a-z]+)(\d+)?(?:-(\d+))?$/)||[];

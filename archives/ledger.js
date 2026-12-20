@@ -48,7 +48,13 @@ window.CrewLedger=(()=>{
  }
  function build(store){
    const games=store.sessions.filter(s=>s.status==='complete'&&s.winnerId&&!s.practice&&!s.rehearsal).sort((a,b)=>a.completedAt-b.completedAt);
-   const all=store.profiles.map(({id,displayName,lore})=>({id,name:displayName,lore,games:0,wins:0,streak:0,losing:0,best:0,lossRecord:0,defences:0,takes:0,defenceRun:0,bestDefence:0,
+   // Keep test seats available in the admin tools without crowding out the crew.
+   const used=new Set(store.sessions.flatMap(s=>(s.players||[]).map(p=>p.profileId)));
+   const placeholder=/^(?:test\s*\d*|player\s*\d+)$/i;
+   const visible=store.profiles.filter(p=>!placeholder.test(p.displayName.trim())||used.has(p.id)||
+     p.id===store.meta?.bananaHolderId||p.lore?.length||store.achievements[p.id]?.length||
+     p.aliases?.some(a=>!placeholder.test(a.trim())));
+   const all=visible.map(({id,displayName,lore})=>({id,name:displayName,lore,games:0,wins:0,streak:0,losing:0,best:0,lossRecord:0,defences:0,takes:0,defenceRun:0,bestDefence:0,
     speakers:0,speakerWins:0,appeals:0,redoWins:0,quietWins:0,seconds:0,burned:0,villains:0,history:[],awards:[],items:[],kinds:Array(12).fill(0),badges:store.achievements[id]||[],relations:[]}));
    const byId=new Map(all.map(p=>[p.id,p])),pairs=new Map(),events=[];
    function relation(a,b){
