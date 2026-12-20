@@ -790,17 +790,9 @@ window.FactionScenes=(()=>{
       g.save();g.scale(r*dolly,r*dolly);
       g.translate((dolly-1)*.36,-.06*sin(t*.54));
       glow(0,0,2.24,C,.4);
-      fleetDust(false);paint();fleetDust(true);
-      // Close orbital views extend past the horizon. Feather them into the sky
-      // above the controls, including during the pullback to the galaxy map.
-      if(['base-0','base-5','pok-5','te-2'].includes(p.id)){
-        const horizon=g.createLinearGradient(0,.79,0,1.43);
-        horizon.addColorStop(0,'#00000000');horizon.addColorStop(1,'#000000');
-        g.globalCompositeOperation='destination-out';g.fillStyle=horizon;
-        g.fillRect(-2,.79,4,2.6);
-      }
-      g.restore();
+      fleetDust(false);paint();fleetDust(true);g.restore();
     }
+    draw.horizon=['base-0','base-5','pok-5','te-2'].includes(p.id);
     draw.poster=({'base-15':3.91,'base-6':5.04,'pok-6':3.12,'pok-5':4.57,'te-2':4.35,'base-7':3.82,'base-10':3.51,'base-1':3.66,'te-3':4.15,'base-0':5.15})[p.id]||4.42;
     return draw;
   }

@@ -242,18 +242,29 @@ window.GalaxySpace=(()=>{
       const travel=reduced?1:ease((now-switchTime)/1150);
       const a=blend+((map?1:0)-blend)*travel;
       cache=a;
+      function foreground(){
+        const radius=R*(.13+.87*ease((t-.08)/1.12))*(1-.95*a);
+        ctx.globalAlpha=1-a;hero(t,radius);ctx.globalAlpha=1;
+        if(scene?.horizon){
+          // Fade the entire width of close horizons before adding stars behind them.
+          ctx.save();ctx.globalCompositeOperation='destination-out';
+          const sky=ctx.createLinearGradient(0,y+.83*radius,0,y+1.48*radius);
+          sky.addColorStop(0,'#00000000');sky.addColorStop(1,'#000000');
+          ctx.fillStyle=sky;ctx.fillRect(0,y,w,h-y);ctx.restore();
+        }
+        if(!reduced&&t<1.8)glow(x,y,R*3.2,p.tint,Math.exp(-(((t-.86)/.26)**2)));
+      }
+      const horizon=a<1&&scene?.horizon;
+      if(horizon)foreground();
       const warp=(1-ease(t/1.15))+.65*sin(Math.PI*travel);
-      ctx.save();ctx.strokeStyle='#d9deff7a';
+      ctx.save();if(horizon)ctx.globalCompositeOperation='destination-over';ctx.strokeStyle='#d9deff7a';
       for(let i=0;i<400;i++){
         const [u,v,z,q]=spark[i],dx=(u-.5)*w*1.65,dy=(v-.5)*h*1.65,
           k=.54+((z+t*.023)%1),px=x+k*dx,py=y+k*dy;
         ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+dx*warp*.14,py+dy*warp*.14+1);ctx.lineWidth=q*1.3+.3;ctx.stroke();
       }
       ctx.restore();
-      if(a<1){
-        ctx.globalAlpha=1-a;hero(t,R*(.13+.87*ease((t-.08)/1.12))*(1-.95*a));ctx.globalAlpha=1;
-        if(!reduced&&t<1.8)glow(x,y,R*3.2,p.tint,Math.exp(-(((t-.86)/.26)**2)));
-      }
+      if(a<1&&!horizon)foreground();
       if(a>0){ctx.globalAlpha=a;galaxy(t);ctx.globalAlpha=1}
     }
     function loop(now){
