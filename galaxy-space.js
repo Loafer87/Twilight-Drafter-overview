@@ -236,7 +236,8 @@ window.GalaxySpace=(()=>{
     }
     function draw(now){
       if(!ready||!w||!h)return;
-      const t=still?(p.warSun?7:scene?.poster||4.55):reduced?7:(now-start)/1000;
+      // Freeze on the action, before the blast dissipates or the convoy disappears.
+      const t=still||reduced?(scene?.poster??(still&&!p.warSun?4.55:7)):(now-start)/1000;
       ctx.clearRect(0,0,w,h);
       const travel=reduced?1:ease((now-switchTime)/1150);
       const a=blend+((map?1:0)-blend)*travel;
