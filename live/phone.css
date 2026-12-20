@@ -61,3 +61,14 @@ nav button{flex:1 0 auto;font-size:clamp(14px,4.1vw,17px);padding-inline:4px}
 .sb-live p{font-size:15px}
 .sb .sb-note{font-size:15px;color:#dbbec7;margin:10px 0 0;text-align:center}
 @media(max-width:350px){nav{gap:3px}nav button{font-size:13px;padding-inline:3px}.sb-pad{font-size:14px}}
+.victor-mark{width:26px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.declare{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;margin-bottom:12px;font:700 17px Cinzel,Georgia,serif;box-shadow:0 3px 24px #fbc46120}
+#decision{width:min(92vw,430px);padding:24px 20px;max-height:91dvh;overflow:auto;text-align:center;color:#ffefd8;background:radial-gradient(ellipse at center top,#38263a,#0a0c20 65%);border:1px solid #fbd5878f;border-radius:12px;overflow-wrap:anywhere}
+#decision::backdrop{background:#020414df;backdrop-filter:blur(6px)}
+#decision .victor-mark{display:block;width:50px;height:44px;color:var(--gold);margin:18px auto 8px;filter:drop-shadow(0 0 12px #ffa03566)}
+#decision strong{display:block;color:var(--teal);margin:8px 0 18px}
+#decision button{width:100%;margin-top:10px}
+#decision .override,.caution{color:#ffbd99}
+#decision .override{text-align:left;border:1px solid #ffab8c70;border-radius:6px;padding:12px}
+#decision input{width:24px;height:24px;flex:none}
+main[data-phase=sheet] .buttons button.primary{flex-basis:100%}

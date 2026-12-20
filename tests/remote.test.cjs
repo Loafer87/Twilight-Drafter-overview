@@ -72,3 +72,32 @@ test('only a valid armed emergency fires, with no side effects on reports or poi
   assert.equal(run(c),false);
   assert.equal(JSON.stringify([g.log,g.vp]),before);
 });
+
+function declaration(){
+  const ctx={window:{}};
+  vm.runInNewContext(source('result'),ctx);
+  const s={phase:'sheet',players:[{name:'A'},{name:'B'}],final:[10,9],winner:'0',log:[{confirmed:false}],waiting:0,disaster:'',betrayal:''};
+  return {...ctx.window.CouncilResult,s};
+}
+test('declaration requires a valid winner and an explicit lower-score override',()=>{
+  const {inspect,accepts,s}=declaration();
+  assert.equal(inspect(s).vp,10);
+  assert.ok(accepts(s,{review:inspect(s).review}));
+  s.winner='1';
+  const {review,lower}=inspect(s);
+  assert.ok(lower);
+  for(const override of [false,undefined,'true',1])assert.ok(!accepts(s,{review,override}));
+  assert.ok(accepts(s,{review,override:true}));
+  s.final=[10,10];s.winner='';
+  assert.match(inspect(s).error,/tie/);
+  s.winner='1';
+  assert.ok(accepts(s,{review:inspect(s).review}));
+  for(const winner of ['-1','2','00',null])assert.ok(inspect({...s,winner}).error);
+  for(const final of [[1],[31,9],[null,10],[9.5,10]])assert.ok(inspect({...s,final}).error);
+});
+test('stale declaration never closes reporting after the TV changes the reviewed sheet',()=>{
+  const {inspect,accepts,s}=declaration();
+  const c={review:inspect(s).review,override:true};
+  for(const edit of [{final:[11,8]},{winner:'1'},{phase:'ready'},{waiting:1},{log:[{confirmed:true}]},{betrayal:'1'},{disaster:'none'}])
+    assert.ok(!accepts({...s,...edit},c));
+});

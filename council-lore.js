@@ -71,6 +71,23 @@ function councilDossierLore(profile){
     return line;
   });
 }
+function councilSaveTableLore(id,before,text){
+  const store=councilLoadStore(),profile=store.profiles.find(p=>p.id===id);
+  if(!profile||JSON.stringify(profile.lore||[])!==before)return 'This file changed. Copy your notes and reopen the dossier.';
+  const originals=new Map(councilDossierLore(profile).map((line,i)=>[line,profile.lore[i]]));
+  const seen=new Set(),lore=[];
+  for(const raw of text.split(/\r?\n/)){
+    const line=raw.trim(),key=line.toLowerCase();
+    if(!line||seen.has(key))continue;
+    if(line.length>300&&!originals.has(line))return 'Keep each note to 300 characters or fewer.';
+    seen.add(key);
+    // Unedited historical titles retain their original archival wording.
+    lore.push(originals.get(line)??line);
+  }
+  if(lore.join('\n').length>5000)return 'Keep the entire file under 5,000 characters.';
+  profile.lore=lore;
+  return councilSaveStore(store)?'':'Couldn’t save on this device. Copy your notes before closing.';
+}
 function councilLoreFor(playerOrId){const store=councilLoadStore(),profile=councilFindProfile(store,playerOrId);return councilDossierLore(profile)}
 councilApplyTableLoreSeed();
 const councilHistoryForBeforeLore=councilHistoryFor;

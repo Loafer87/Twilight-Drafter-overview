@@ -94,3 +94,14 @@
  .ca-map button i{font-size:12px!important}
  #crewArchive :is(.ca-vault article,.ca-block,.ca-orbit){padding:.85em}
 }
+.ca-lore-edit{box-sizing:border-box;width:min(650px,94vw);max-height:92dvh;overflow:auto;background:linear-gradient(145deg,#171c33,#070917);color:#f7efdf;border:1px solid #bca26b;border-radius:14px;padding:clamp(16px,4vw,32px);font:600 18px/1.32 Rajdhani,sans-serif;overflow-wrap:anywhere}
+.ca-lore-edit::backdrop{background:#020513ce;backdrop-filter:blur(6px)}
+.ca-lore-edit small{color:#83e4db;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+.ca-lore-edit h2{color:#ffe1a2;margin:8px 0 18px;font:700 32px/1.13 Cinzel,serif}
+.ca-lore-edit label{display:block;font:inherit;color:inherit}
+.ca-lore-edit textarea{box-sizing:border-box;display:block;width:100%;resize:vertical;min-height:120px;margin:12px 0;padding:14px;border-radius:7px;background:#05091a;color:#fff;font:inherit;line-height:1.5;border:1px solid #555e7a;outline-color:#83e4db}
+.ca-lore-edit p{font-size:16px;color:#c5ccdc}
+.ca-lore-edit [role=alert]{color:#ffab97}
+.ca-lore-edit footer{display:flex;justify-content:flex-end;gap:12px}
+.ca-lore-edit button{font:700 18px Rajdhani,sans-serif;border:1px solid #947950;color:#ffe1a2;padding:10px 18px;background:transparent;border-radius:6px;cursor:pointer}
+.ca-lore-edit button[type=submit]{color:#1b1220;background:linear-gradient(110deg,#ffe8af,#dbaf5d)}

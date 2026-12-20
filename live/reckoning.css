@@ -91,3 +91,11 @@
 .rk-ready .rk-trophy{mask-image:radial-gradient(ellipse 52% 53%,black 76%,transparent 100%)}
 #reckoning .rk-ready h1{font-size:clamp(30px,4vw,85px)}
 @media(max-height:700px){.rk-theatre main{padding-block:2vh}.rk-copy h1{font-size:3.5vw}.rk-visual .rk-trophy{width:min(37vw,59vh)}}
+#reckoning .rk-winner-banner{margin:.7em auto;padding:1em 0;background:linear-gradient(90deg,transparent,#dda54614,transparent);border-block:1px solid #f4d59745}
+#reckoning .rk-winner-banner h1{margin:.15em 0;text-shadow:0 0 32px #ebc36a4a;color:#ffdf9f}
+@media(prefers-reduced-motion:no-preference){
+ .rk-ready .rk-trophy{animation:rk-ascend 1.15s ease-out both}
+ .rk-ready .rk-winner-banner{animation:rk-appear .85s .16s ease-out both}
+ .rk-theatre{animation:rk-curtain .85s ease-out both}
+ @keyframes rk-curtain{from{filter:brightness(.22)}to{filter:brightness(1)}}
+}

@@ -65,12 +65,12 @@ window.GalacticReckoning=(()=>{
        find('.rk-fields + p').textContent='Rehearsal only · The sample is discarded after the ceremony.';
        error('Sample game loaded · 7 hours 12 minutes · 6 fictional reports. Phone votes are still real.');
      });
-     async function begin(skip){
+     async function begin(skip,confirmedOnPhone=false){
        if(busy)return;
        const points=inputs.map(i=>i.valueAsNumber),winner=find('#rk-winner').value;
        if(!inputs.every(i=>i.reportValidity()))return;
        if(winner==='')return error('Choose the winner, including any tiebreak.');
-       if(points[+winner]<Math.max(...points)&&!confirm('The selected winner has fewer points than the leader. Confirm this result?'))return;
+       if(points[+winner]<Math.max(...points)&&!confirmedOnPhone&&!confirm('The selected winner has fewer points than the leader. Confirm this result?'))return;
        if(!skip&&!g.form)return error('Phone reporting is still connecting. Try again in a moment.');
        if(!sessionFor(g))return error('Draft record unavailable on this device.');
        const actual=id=>{const v=find('#rk-'+id).value;return v===''||v==='none'?v:g.roster[+v].faction};
@@ -102,6 +102,7 @@ window.GalacticReckoning=(()=>{
        }
      }
      on('open',()=>begin(false));on('skip',()=>begin(true));
+     for(const key of ['open','skip'])find('#rk-'+key).beginFromHost=approved=>begin(key==='skip',approved);
    }
    function vote(initial){
      const f=g.finish,link=g.form+'#'+g.room;
@@ -153,7 +154,7 @@ window.GalacticReckoning=(()=>{
      clearInterval(monitor);clearInterval(clock);++ticket;busy=false;
      const f=g.finish;
      root.innerHTML='<div class="rk-wrap"><div class="rk-ready">'+icon(8)+'<small>'+label+' · '+(f.skip?'No ballot':f.turnout+(f.turnout===1?' ballot sealed':' ballots sealed'))+'</small>'+
-       '<h1>The Galactic Reckoning</h1><p>'+esc(g.roster[f.winner].name)+' · '+g.vp[f.winner]+' VP · '+A.honours(g,f).length+' awards</p>'+
+       '<div class="rk-winner-banner"><small>Victor of the galaxy</small><h1>'+esc(g.roster[f.winner].name)+'</h1><p>'+esc(g.roster[f.winner].faction)+' · '+g.vp[f.winner]+' VP · '+A.honours(g,f).length+' awards</p></div>'+
        '<p>'+(g.practice?'Practice only. Nothing goes on your permanent record.':'Starting the ceremony records the winner and awards in Galactic Archives.')+'</p>'+
        '<p id="rk-error" role="alert"></p><nav>'+action('return','Exit ceremony')+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
      on('return',()=>{

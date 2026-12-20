@@ -80,3 +80,25 @@ test('archive relay refuses a guest with no host authentication',async()=>{
  await require('../api/council-live')({method:'POST',body:{op:'archive'},headers:{'content-type':'application/json'}},res);
  assert.equal(res.code,403);assert.doesNotMatch(source('report.html'),/council-archive-v1|x-council-create|crewKey|LIVE_COUNCIL_CREATE/);
 });
+
+test('dossier edits reach Council history, preserve records and detect conflicting edits',()=>{
+  const {ctx}=rig();
+  ctx.councilContext=()=>({});
+  vm.runInContext(source('council-lore.js'),ctx);
+  const p=ctx.councilHistoryFor('Joshua').profile,before=JSON.stringify(p.lore);
+  const store=ctx.councilLoadStore();
+  store.sessions.push(game(7));
+  ctx.councilSaveStore(store);
+  const notes=ctx.councilDossierLore(p).join('\n');
+  assert.equal(ctx.councilSaveTableLore(p.id,before,notes+'\n Pact collector \n\npact collector'),'');
+  const saved=ctx.councilLoadStore(),profile=saved.profiles.find(x=>x.id===p.id);
+  assert.deepEqual([...profile.lore],[...p.lore,'Pact collector']);
+  assert.equal(ctx.councilHistoryFor(p.id).tableLore.at(-1),'Pact collector');
+  assert.match(ctx.councilSaveTableLore(p.id,before,'stale'),/changed/);
+  assert.match(ctx.councilSaveTableLore(p.id,JSON.stringify(profile.lore),'x'.repeat(301)),/300/);
+  assert.equal(ctx.councilSaveTableLore(p.id,JSON.stringify(profile.lore),''),'');
+  store.profiles.find(x=>x.id===p.id).lore=[];
+  assert.equal(JSON.stringify(ctx.councilLoadStore()),JSON.stringify(store));
+  ctx.councilApplyTableLoreSeed();
+  assert.equal(ctx.councilLoreFor(p.id).length,0);
+});

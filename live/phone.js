@@ -92,28 +92,65 @@
     if(tab==='Soundboard')return nav+board();
     if(tab==='Reports')return nav+top+'<p>Air a report for the table. Confirm it separately to count it in the Archives.</p>'+reports();
     if(tab==='Council')return nav+top+settings();
-    return nav+step('round',s.round,'Round','Victory points')+roster()+top+
-      '<div class="buttons">'+button('Review final scores ›',{op:'finish'},'','',!!s.air)+'</div>';
+    const declare=button('Declare Winner',{op:'finish'},'primary declare','',!!s.air).replace('>Declare Winner','>'+crown+'Declare Winner');
+    return nav+declare+step('round',s.round,'Round','Victory points')+roster()+top;
+  }
+  const crown='<svg class="victor-mark" aria-hidden="true" viewBox="0 0 28 24"><path d="M3 6l5 5 6-8 6 8 5-5-3 12H6zM7 21h14"/></svg>';
+  const review=document.createElement('dialog');
+  review.id='decision';review.setAttribute('aria-labelledby','decision-title');document.body.append(review);
+  function confirmWinner(command){
+    const r=CouncilResult.inspect(s),vote=command.key==='open';
+    if(r.error)return;
+    const name=esc(r.player.name);
+    review.innerHTML='<form><small id="decision-title">'+(s.practice?'Rehearsal · ':'')+'Confirm winner</small>'+
+      crown+'<h2>'+name+'</h2><strong>'+esc(r.player.faction)+' · '+r.vp+' VP</strong>'+
+      (r.lower?'<label class="override"><input type="checkbox" required> I choose '+name+' with '+r.vp+' VP even though the top score is '+r.high+'.</label>':'')+
+      '<p>Reporting will close. '+(vote?'Players will vote for awards on their phones.':'You’re skipping the awards ballot.')+'</p>'+
+      (s.waiting?'<p class="caution">'+s.waiting+' waiting. Unheard reports will miss the awards.</p>':'')+
+      '<p>'+(s.practice?'Rehearsals don’t count toward the season.':'The Archives record the winner when you start the ceremony.')+'</p>'+
+      '<button class="primary" type="submit">'+(vote?'Confirm &amp; open voting':'Confirm &amp; skip voting')+'</button>'+
+      '<button type="button">Keep editing</button></form>';
+    review.dataset.sheet=r.review;
+    review.querySelector('[type=button]').onclick=()=>review.close();
+    review.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      const c={...command,review:r.review,override:!!review.querySelector('input')?.checked};
+      review.close();
+      if(!dead&&!pending&&!main.inert&&CouncilResult.accepts(s,c))sync(c);
+      else message('Table changed · Review the scores again');
+    };
+    review.showModal();
   }
   function stage(){
-    const title={sheet:'Final scores',vote:'Secret ballot',ready:'The Galactic Reckoning',show:'Awards',summary:'Ceremony complete',paper:'Galactic Chronicles',film:'Documentary',blocked:'TV controls open'}[s.phase];
+    const title={sheet:'Declare Winner',vote:'Secret ballot',ready:'The Galactic Reckoning',show:'Awards',summary:'Ceremony complete',paper:'Galactic Chronicles',film:'Documentary',blocked:'TV controls open'}[s.phase];
+    const sheet=s.phase==='sheet',r=sheet?CouncilResult.inspect(s):null;
     let html='<section><small>'+esc(s.slide||s.winnerName||'The Council')+'</small><h2>'+title+'</h2>';
     if(s.phase==='blocked')return html+'<p>Finish or close the panel on the TV to resume phone controls.</p></section>';
     if(s.phase==='vote')html+='<h2>'+esc(s.count)+' voted · '+esc(s.time)+'</h2>';
-    if(s.phase==='sheet'){
+    if(sheet){
       const players=s.players.map((p,i)=>[i,p.name]),extras=[['','Unknown'],['none','Nobody'],...players];
-      html+='</section>'+roster()+'<section>'+options('Winner','winner',[['','Select winner'],...players])+options('First betrayal','betrayal',extras)+options('Biggest disaster','disaster',extras);
-      if(s.winner==='')html+='<p>Choose a winner to resolve the tie.</p>';
-      else if(s.final[+s.winner]<Math.max(...s.final))html+='<p>Confirm a lower-scoring winner on the TV.</p>';
+      html+=options('Winner','winner',[['','Select winner'],...players]);
+      if(r.error)html+='<p class="caution">'+esc(r.error)+'</p>';
+      else html+='<p>'+esc(r.player.faction)+' · '+r.vp+' VP</p>'+
+        (r.lower?'<p class="caution">The top score is '+r.high+' VP. Confirm this exception on your phone before proceeding.</p>':'');
+      html+='<p>Score edits update the leader. Review your choice before voting.</p></section><small>Final scores</small>'+roster()+
+        '<section>'+options('First betrayal','betrayal',extras)+options('Biggest disaster','disaster',extras);
       if(s.log.length)html+='</section><small>Confirm for Archives</small>'+reports()+'<section>';
-      if(s.waiting)html+='<p>'+s.waiting+' waiting. Return to the live table to review before closing reports.</p>';
+      if(s.waiting)html+='<p>'+s.waiting+' waiting. Return to the table to review them.</p>';
+    }else if(s.phase==='ready'){
+      const champ=s.players[s.winnerSeat];
+      html+='<p>'+esc(champ.faction)+' · '+champ.vp+' VP</p><p>'+(s.practice?'Practice only. This win won’t be recorded.':
+        s.recorded?'Result already recorded.':'Starting the ceremony saves the result and awards in Galactic Archives.')+'</p>';
     }else if(s.title&&s.title!==title)html+='<p>'+esc(s.title)+'</p>';
     return html+'<p>'+esc(s.notice)+'</p><div class="buttons">'+s.buttons.map(([key,label])=>
       button(label,{op:'stage',key,label,slide:s.slide},['play','open','seal','next','gazette'].includes(key)?'primary':'','',
-        s.phase==='sheet'&&['skip','open'].includes(key)&&(s.winner===''||s.final[+s.winner]<Math.max(...s.final)))).join('')+'</div></section>';
+        sheet&&['skip','open'].includes(key)&&!!r.error)).join('')+'</div></section>';
   }
   function render(){
     if(s.phase!=='live'||s.air||s.cooling)disarm();
+    if(review.open&&review.dataset.sheet!==CouncilResult.inspect(s).review){
+      review.close();message('Table changed · Review the scores again');
+    }
     const old=main.innerHTML,phase=main.dataset.phase;
     buttons.length=0;
     const html=s.phase==='live'?live():stage();
@@ -124,7 +161,7 @@
     get('#table').textContent=(s.practice?'Rehearsal':'Live')+' · '+s.table;
   }
   function end(){
-    dead=true;clearTimeout(timer);version++;
+    dead=true;clearTimeout(timer);version++;if(review.open)review.close();
     try{sessionStorage.removeItem(store)}catch{}
     status.textContent='Disconnected';leave.hidden=true;main.inert=false;
     main.innerHTML='<section class="waiting"><h2>Link closed</h2><p>To reconnect, choose Pair phone on the TV and scan a new code.</p></section>';
@@ -187,11 +224,12 @@
     if(c.local==='cancel'||(c.mode==='nuclear'&&!armed)){render();return}
     if(c.tab){tab=c.tab;render();window.scrollTo(0,0);return}
     if(c.op==='stage'){
-      const prompts={open:'End reporting and open phone voting?',skip:'End reporting and skip voting?',seal:'Close voting now? Anyone missing will lose their vote.',
-        play:s.phase==='ready'?(s.practice?'Start the rehearsal ceremony?': 'Record '+s.winnerName+' as winner and start the ceremony?'):'',
+      if(s.phase==='sheet'&&['open','skip'].includes(c.key)){confirmWinner(c);return}
+      const prompts={seal:'Close voting now? Anyone missing will lose their vote.',
+        play:s.phase==='ready'&&!s.recorded?(s.practice?'Start the rehearsal ceremony?': 'Record '+s.winnerName+' as winner and start the ceremony?'):'',
         exit:'End the show and jump to the recap?',return:'Close the table and disconnect this phone?'};
       if(prompts[c.key]&&!confirm(prompts[c.key]))return;
-      if(['open','skip'].includes(c.key))c.review=JSON.stringify([s.final,s.winner,s.betrayal,s.disaster]);
+
     }
     if(c.op==='air'&&s.ai&&s.log.find(x=>x.i===c.i)?.note&&!confirm('Send this statement to the Council service and air the response?'))return;
     if(c.op==='cue'||c.op==='pad')render();

@@ -42,8 +42,9 @@ window.CouncilConsole=(()=>{
     }
     if(c.op!=='stage'||s.slide!==c.slide||!s.buttons.some(([id,label])=>id===c.key&&label===c.label))return false;
     if(['skip','open'].includes(c.key)){
-      if(s.winner===''||s.final.some(n=>!Number.isInteger(n)||n<0||n>30)||s.final[+s.winner]<Math.max(...s.final)||
-        c.review!==JSON.stringify([s.final,s.winner,s.betrayal,s.disaster]))return false;
+      if(!CouncilResult.accepts(s,c))return false;
+      control(c.key).beginFromHost(c.override===true);
+      return true;
     }
     if(c.key==='seal')control('seal').sealFromHost();
     else control(c.key).click();
@@ -82,7 +83,10 @@ window.CouncilConsole=(()=>{
           claim:CouncilIncidents.classify(e,g).claim,confirmed:!!e.confirmed,
           note:['queued','pending'].includes(e.status)?e.note:undefined})).filter(e=>state?e.status==='aired':e.status!=='dismissed');
       }
-      if(g.finish)data.winnerName=g.roster[g.finish.winner]?.name;
+      if(g.finish){
+        data.winnerName=g.roster[g.finish.winner]?.name;
+        data.winnerSeat=g.finish.winner;data.recorded=!!g.finish.saved;
+      }
       return {...base,...data};
     }
     function apply(c){

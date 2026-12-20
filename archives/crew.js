@@ -45,7 +45,7 @@
    const f=faction(p),r=p.rival,target=r&&(r.a===p?r.b:r.a);
    const hero='<div class="ca-hero" style="--c:'+colour(p)+'">'+(f?.portrait?.url?'<img alt="" src="'+esc(f.portrait.url)+'" style="object-position:'+esc(f.portrait.position||'center')+'">':'')+
     '<div><small>'+(book.meta.bananaHolderId===p.id?'Golden Banana holder · ':'')+'Intelligence file</small><h2>'+esc(p.name)+'</h2><h4>'+esc(p.title)+'</h4><p>'+esc(p.assessment)+'</p>'+
-    button('card','Save player card')+button('listen',councilVoiceEnabled?'Hear Council':'Voice off')+'</div></div>';
+    button('card','Save player card')+button('listen',councilVoiceEnabled?'Hear Council':'Voice off')+(demo?'':button('lore','Edit table lore'))+'</div></div>';
    const panels=wrap('Campaign record',[
      ['Average VP',p.avg],['Winning streak',p.streak],['Best faction',p.top?p.top[0]+' × '+p.top[1]:'—'],['Lowest score',p.low?p.low.faction+' · '+p.low.score+' VP':'—'],['Mulligans',p.appeals],['Banana defences',p.defences]
     ].map(([label,v])=>row(label,esc(String(v)))).join(''))+
@@ -54,6 +54,32 @@
    return hero+stats([['Wins',p.wins],['Games',p.games],['Win rate',p.rate],['Awards',p.awards.length]])+'<div class="ca-duo">'+panels+'</div>'+
      wrap('Recent campaigns',history||info('Record a game result to start the file. Rehearsals never count.'))+
      (p.lore?.length?'<details><summary>Table lore</summary>'+councilDossierLore(book.profiles.find(x=>x.id===p.id)).map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'');
+ }
+ function editLore(id){
+   const profile=book.profiles.find(p=>p.id===id);
+   if(!profile)return;
+   const before=JSON.stringify(profile.lore||[]);
+   const box=document.createElement('dialog');
+   box.className='ca-lore-edit';
+   box.setAttribute('aria-labelledby','ca-lore-title');
+   box.innerHTML='<form><small>Galactic Archives · Table lore</small><h2 id="ca-lore-title">'+esc(profile.displayName)+'</h2>'+
+     '<label>One nickname, habit or story per line. Delete a line to remove it.'+
+     '<textarea rows="9" autofocus placeholder="Once traded away the winning point for a promise of peace."></textarea></label>'+
+     '<p>The Council may send these notes to the AI and read them aloud. Only include stories the crew is happy to share.</p>'+
+     '<p role="alert"></p><footer><button type="button">Cancel</button><button type="submit">Save lore</button></footer></form>';
+   const input=box.querySelector('textarea');
+   input.value=councilDossierLore(profile).join('\n');
+   box.querySelector('button').onclick=()=>box.close();
+   box.onclose=()=>box.remove();
+   box.querySelector('form').onsubmit=e=>{
+     e.preventDefault();
+     if(!input.value.trim()&&profile.lore?.length&&!confirm('Clear all table lore for '+profile.displayName+'?'))return;
+     const error=councilSaveTableLore(id,before,input.value);
+     if(error){box.querySelector('[role=alert]').textContent=error;return}
+     box.close();councilRenderArchive();toast('Table lore saved');
+   };
+   document.body.append(box);box.showModal();
+   input.setSelectionRange(input.value.length,input.value.length);
  }
  function rivalries(p){
    const other=e=>e.a===p?e.b:e.a;
@@ -184,6 +210,7 @@
    else if(verb==='poster')return card(null,data.games[n]);
    else if(verb==='listen'){if(councilVoiceEnabled)councilSpeak(selected.name+'. '+selected.title+'. '+selected.assessment,'verdict');else toast('Turn on AI Voice to hear the Council');return}
    else if(demo)return;
+   else if(verb==='lore')return editLore(selected.id);
    else if(verb==='cloud')page=6;
    else if(verb==='confirm'){
      const store=councilLoadStore(),s=data.games[n],game=store.sessions.find(x=>x.id===s.id);
