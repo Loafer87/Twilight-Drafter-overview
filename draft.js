@@ -1,6 +1,46 @@
 function syncLaunchSetup(){const shown=Number($('#playerCount')?.textContent),inputs=[...document.querySelectorAll('#names [data-name]')];if(Number.isFinite(shown))state.players=Math.max(2,Math.min(8,Math.round(shown)));state.names=Array.from({length:state.players},(_,i)=>String(inputs[i]?.value??state.names[i]??'').trim());state.names.length=state.players;saveNames();$('#playerCount').textContent=state.players;if(inputs.length!==state.players)renderNames();return state.players}
 function validateStart(){const available=expFactions().length,need=state.perPlayer+state.players-1;if(need>available){toast(`Need at least ${need} factions • only ${available} enabled`);return false}return true}
-function dealFactionOptions(assignment){if(!assignment)return[];if(Array.isArray(assignment.options)&&assignment.options.length)return assignment.options;if(assignment.redraw)return Tribunal.deal(assignment);if(!Array.isArray(state.factionDeck))state.factionDeck=[];const chosen=new Set(state.picks.map(p=>p.faction.name));state.factionDeck=state.factionDeck.filter(f=>!chosen.has(f.name));assignment.options=state.factionDeck.splice(0,state.perPlayer);return assignment.options}
+// Kevin's optional mix uses the existing shuffled order. No extra RNG calls.
+const SafetyNet=(()=>{
+  const isExpansion=f=>f.exp==='pok'||f.exp==='te';
+  function unavailable(){
+    if(state.perPlayer<2)return 'Set at least 2 choices per player.';
+    const count=expFactions().filter(isExpansion).length;
+    if(!count)return 'Enable Prophecy of Kings or Thunder’s Edge.';
+    if(count<state.players)return 'Enable both official expansions for '+state.players+' players.';
+    return '';
+  }
+  function hand(pool,size){
+    // A fresh Mulligan may have fewer eligible cards. Never reintroduce a
+    // rejected faction or reverse a one-card sentence to satisfy the mix.
+    const future=state.assignments.slice(state.current+1).filter(a=>!a.options?.length&&!a.chosen).length;
+    const chosen=new Set();
+    const groups=[f=>f.exp==='base',isExpansion];
+    const spare=groups.map(test=>{
+      const first=pool.find(test);
+      if(first)chosen.add(first);
+      // A Classic demotion can leave a whole hand reserved for a later seat.
+      return state.factionDeck.filter(test).length-future-Number(!!first);
+    });
+    for(const f of pool){
+      if(chosen.size>=size)break;
+      if(chosen.has(f))continue;
+      const group=groups.findIndex(test=>test(f));
+      if(group>=0&&spare[group]<=0)continue;
+      if(group>=0)spare[group]--;
+      chosen.add(f);
+    }
+    return pool.filter(f=>chosen.has(f));
+  }
+  return {unavailable,hand};
+})();
+function dealFactionOptions(assignment){if(!assignment)return[];if(Array.isArray(assignment.options)&&assignment.options.length)return assignment.options;if(assignment.redraw)return Tribunal.deal(assignment);if(!Array.isArray(state.factionDeck))state.factionDeck=[];const chosen=new Set(state.picks.map(p=>p.faction.name));state.factionDeck=state.factionDeck.filter(f=>!chosen.has(f.name));
+  if(state.safetyNet&&state.perPlayer>=2){
+    assignment.options=SafetyNet.hand(state.factionDeck,state.perPlayer);
+    state.factionDeck=state.factionDeck.filter(f=>!assignment.options.includes(f));
+  }else assignment.options=state.factionDeck.splice(0,state.perPlayer);
+  return assignment.options;
+}
 function recycleRejectedOptions(assignment,chosenFaction,pickNumber){if(!assignment||!chosenFaction)return;const rejected=(assignment.options||[]).filter(f=>f.name!==chosenFaction.name);if(!rejected.length)return;if(!Array.isArray(state.factionDeck))state.factionDeck=[];state.factionDeck=shuffle([...state.factionDeck,...rejected],rngFrom(`${state.seed}|recycle|${pickNumber}|${chosenFaction.name}`))}
 function restoreFactionPoolAfterUndo(lastPick){if(!lastPick)return;const idx=state.assignments.findIndex(a=>a.playerIdx===lastPick.playerIdx);if(Array.isArray(lastPick.deckBeforeConfirm))state.factionDeck=[...lastPick.deckBeforeConfirm];if(idx>=0){for(let i=idx+1;i<state.assignments.length;i++){if(!state.assignments[i].chosen)state.assignments[i].options=[]}}}
 function begin(){const requestedPlayers=syncLaunchSetup();if(!validateStart())return;clearTimeout(renderSpeakerReveal.t);saveNames();state.phase='order';state.current=0;state.picks=[];state.assignments=[];state.selected=null;const rng=rngFrom(state.seed);state.speakerOrder=shuffle(Array.from({length:requestedPlayers},(_,i)=>i),rng);state.factionDeck=shuffle(expFactions(),rng);state.assignments=state.speakerOrder.map((playerIdx,pos)=>({playerIdx,pos,speaker:pos===0,options:[],chosen:null}));if(state.assignments.length!==requestedPlayers||state.speakerOrder.length!==requestedPlayers){console.error('Council player-count mismatch',{requestedPlayers,speakerOrder:state.speakerOrder.length,assignments:state.assignments.length});state.phase='setup';state.assignments=[];state.speakerOrder=[];toast(`Council roster mismatch • expected ${requestedPlayers} players`);return}state.players=requestedPlayers;

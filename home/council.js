@@ -40,7 +40,23 @@
  for(const id of ['#musicBtn','#voiceBtn'])new MutationObserver(updateSound).observe($(id),{childList:true});
  updateSound();
  const focusArt={base:['The Embers of Muaat',17],pok:['The Mahact Gene-Sorcerers',10],te:['The Crimson Rebellion',13]};
+ const net=$('#hm-kevin');
+ function syncNet(){
+   const reason=SafetyNet.unavailable();
+   const wasOn=state.safetyNet;
+   if(reason)state.safetyNet=false;
+   net.checked=state.safetyNet;
+   net.disabled=!!reason;
+   $('#hm-kevin-help').textContent=reason||'1 Base + 1 PoK or TE per hand. Extras stay random.';
+   if(wasOn&&!state.safetyNet)toast('Safety Net off. '+reason);
+ }
+ net.onchange=()=>{
+   state.safetyNet=net.checked;
+   syncNet();
+   if(state.safetyNet)toast('The Council has put the bumpers up for Kevin.');
+ };
  function paintPool(){
+   syncNet();
    $('#hm-count').textContent=expFactions().length+' factions';
    for(const el of $$('#expGrid button')){
      const id=el.dataset.exp,required=id==='base',enabled=state.exp.has(id);
@@ -56,6 +72,7 @@
  }
  const pad=n=>String(n).padStart(2,'0');
  function seats(){
+   syncNet();
    $$('#names input').forEach((input,i)=>{
      input.id='hm-player-'+i;
      input.setAttribute('aria-label','Player '+(i+1));

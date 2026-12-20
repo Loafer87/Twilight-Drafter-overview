@@ -95,6 +95,10 @@ body:has(#setupView.active) .footer{display:none}
 #setupScreen #procession-panel input:before{content:"";position:absolute;top:.18em;left:.18em;width:.94em;height:.94em;background:#dce2ec;border-radius:50%;transition:transform .2s}
 #setupScreen #procession-panel input:checked{background:var(--hm-mint)}
 #setupScreen #procession-panel input:checked:before{background:#072326;transform:translateX(.98em)}
+#setupScreen #hm-kevin-help{display:block;margin-top:.24em;font:500 .84em/1.22 Rajdhani,sans-serif;letter-spacing:normal;text-transform:none;color:var(--hm-dim)}
+#setupScreen #procession-panel label:has(#hm-kevin:checked) #hm-kevin-help{color:var(--hm-mint)}
+#setupScreen #hm-kevin:disabled{cursor:not-allowed;opacity:.45}
+#setupScreen #hm-kevin:focus-visible{outline:2px solid var(--hm-gold);outline-offset:4px}
 #setupScreen #hm-rules b{font-size:.92em;text-transform:capitalize;color:var(--hm-gold);margin-left:auto}
 #hm-rules i{color:var(--hm-gold);font-size:.88em}
 #setupScreen .seedbox span{font:inherit;color:inherit;letter-spacing:0;text-transform:none}

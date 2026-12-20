@@ -98,7 +98,7 @@ window.Tribunal=(()=>{
   function deal(a){
     const p=a.redraw,exclude=new Set(p.rejected);
     const deck=state.factionDeck,eligible=deck.filter(f=>!exclude.has(f.name));
-    const hand=eligible.slice(0,p.size);
+    const hand=state.safetyNet&&p.size>=2?SafetyNet.hand(eligible,p.size):eligible.slice(0,p.size);
     // Only possible for very small custom pools. Prefer one legal card to a dead end.
     if(!hand.length&&deck.length)hand.push(deck.find(f=>!p.lastHand?.includes(f.name))||deck[0]);
     state.factionDeck=deck.filter(f=>!hand.includes(f));

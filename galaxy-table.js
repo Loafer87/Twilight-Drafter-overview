@@ -97,6 +97,7 @@ window.GalaxyTable=(()=>{
     const order=names.map((_,i)=>i);
     Object.assign(state,{players,names,rehearsing:true,phase:'pick',current:0,selected:null,seed:newSeed(),picks:[],speakerOrder:order,
       assignments:order.map(i=>({playerIdx:i,pos:i,speaker:i===0,chosen:null,options:[]})),factionDeck:pool,councilSessionId:null});
+    if(!demo&&state.safetyNet)state.factionDeck=shuffle(expFactions(),rngFrom(state.seed));
     CouncilMulligan.clear();councilObserverReset();
     document.body.classList.add('drafting');
     $('#setupScreen').hidden=true;$('#stageScreen').hidden=false;
