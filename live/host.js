@@ -237,11 +237,14 @@ window.LiveCouncil=(()=>{
       get('#lc-expiry').textContent='Closes at '+new Date(g.expires).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
     }
     async function poll(){
-      if((finale&&g.form)||waiting||closed||closing||!isOpen())return;
+      if(g.finish||(finale&&g.form)||waiting||closed||closing||!isOpen())return;
       waiting=true;clearTimeout(pollTimer);
       try{
         const data=await request(g.form?'read':'create');
-        if(!isOpen()||closing||g.finish)return;
+        if(!isOpen()||closing||g.finish){
+          if(!g.form&&data.form)request('close').catch(()=>{});
+          return;
+        }
         if(!g.form){g.form=data.form;g.expires=data.expires;connectLink();cache(g)}
         intake(data);channel('Phone reporting open',true);
       }catch(err){
@@ -251,7 +254,7 @@ window.LiveCouncil=(()=>{
         }else channel('Reconnecting…');
       }finally{
         waiting=false;
-        if(isOpen()&&!closed&&!closing&&(!finale||!g.form))pollTimer=setTimeout(poll,online?4200:10500);
+        if(isOpen()&&!closed&&!closing&&!g.finish&&(!finale||!g.form))pollTimer=setTimeout(poll,online?4200:10500);
       }
     }
     function conclude(){
@@ -260,7 +263,7 @@ window.LiveCouncil=(()=>{
       GalacticReckoning.open(g,{request,persist,intake,back(s){
         if(!s){finale=false;controls();poll();return}
         closed=true;exit();
-        if(!resume&&CouncilChamber.active())CouncilChamber.refresh(s,true);
+        if(!resume&&!s.abandoned&&CouncilChamber.active())CouncilChamber.refresh(s,true);
       }});
     }
     get('#lc-finish').onclick=conclude;

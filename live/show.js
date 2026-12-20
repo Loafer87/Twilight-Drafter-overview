@@ -3,7 +3,7 @@ window.ReckoningShow=(()=>{
  function play(root,g,{slides,awards},done){
    let index=-1,playing=true,muted=!councilVoiceEnabled,stamp=0,space,music,advance,timeout,stopped=false;
    const get=s=>root.querySelector(s);
-   root.innerHTML='<section class="rk-theatre"><header><small></small><div class="rk-progress"><i></i></div><strong></strong></header><main></main><footer><div><button id="rk-prev">‹ Back</button><button id="rk-pause"></button><button id="rk-voice"></button></div><div><button id="rk-exit">End show</button><button class="rk-primary" id="rk-next"></button></div></footer></section>';
+   root.innerHTML='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="rk-cut" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 4 4 4 0 -0.08"/></filter></defs></svg><section class="rk-theatre"><header><small></small><div class="rk-progress"><i></i></div><strong></strong></header><main></main><footer><div><button id="rk-prev">‹ Back</button><button id="rk-pause"></button><button id="rk-voice"></button></div><div><button id="rk-exit">End show</button><button class="rk-primary" id="rk-next"></button></div></footer></section>';
    const main=get('main'),voice=get('#rk-voice'),pause=get('#rk-pause'),next=get('#rk-next');
    const queue=new Map(),lines=new Map(),controller=new AbortController();
    const track=new Audio('coronation.mp3');track.preload='auto';
@@ -86,7 +86,7 @@ window.ReckoningShow=(()=>{
      clear();playing=false;
      get('header strong').textContent='Filed';
      main.className='rk-summary';
-     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+' ballots</small><h1>Long live '+esc(g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Council Archives on this device.')+'</p></div>';
+     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+(g.finish.turnout===1?' ballot':' ballots')+'</small><h1>Long live '+esc(g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Council Archives on this device.')+'</p></div>';
      get('footer').innerHTML='<button id="rk-replay">Replay ceremony</button><button class="rk-primary" id="rk-return">Return ›</button>';
      get('#rk-return').onclick=done;
      get('#rk-replay').onclick=()=>{stop();Object.assign(handle,play(root,g,{slides,awards},done))};
@@ -96,12 +96,13 @@ window.ReckoningShow=(()=>{
      if(i>=slides.length){recap();return}
      clear();index=i;
      const turn=stamp,slide=slides[i],current=()=>!stopped&&stamp===turn;
-     render(slide);controls();prepare(i);
-     const p=get('main p');p.textContent=slide.line;
+     render(slide);controls();
+     const p=get('main p');p.textContent=slide.caption||slide.line;
      if(!playing)return;
+     prepare(i);
      const line=await write(i);
      if(!current())return;
-     p.textContent=line;
+     slide.caption=line;p.textContent=line;
      if(slide.type==='award')sting(slide.icon);
      if(slide.type==='banana'&&!muted){track.volume=.48;track.play().catch(()=>{})}
      const finish=delay=>{

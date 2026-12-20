@@ -62,7 +62,7 @@
  .rk-copy h2{animation:rk-appear .65s .48s ease both}
  .rk-portrait{animation:rk-zoom 16s linear both}
  @keyframes rk-zoom{to{transform:scale(1.06)}}
- @keyframes rk-ascend{from{opacity:0;transform:translate(-50%,-40%) scale(.7);filter:brightness(3) blur(9px)}}
+ @keyframes rk-ascend{from{opacity:0;transform:translate(-50%,-40%) scale(.7);}}
  @keyframes rk-appear{from{opacity:0;transform:translateY(.55em)}}
 }
 @media(max-width:760px){
@@ -83,7 +83,11 @@
  #reckoning .rk-id{justify-content:center}
  #reckoning .rk-copy p{font-size:20px}
 }
-.rk-award .rk-visual{mix-blend-mode:screen}
-.rk-award .rk-visual .rk-trophy{filter:none}
+.rk-visual{overflow:hidden}
+.rk-award .rk-visual .rk-trophy{mix-blend-mode:normal;filter:url(#rk-cut)}
+.rk-award .rk-portrait{opacity:.19}
+.rk-theatre main{overflow-x:hidden}
+.rk-ready{isolation:isolate;background:radial-gradient(ellipse at 50% 30%,#151026 0%,transparent 65%)}
+.rk-ready .rk-trophy{mask-image:radial-gradient(ellipse 52% 53%,black 76%,transparent 100%)}
 #reckoning .rk-ready h1{font-size:clamp(30px,4vw,85px)}
 @media(max-height:700px){.rk-theatre main{padding-block:2vh}.rk-copy h1{font-size:3.5vw}.rk-visual .rk-trophy{width:min(37vw,59vh)}}

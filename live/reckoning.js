@@ -60,6 +60,7 @@ window.GalacticReckoning=(()=>{
        inputs.forEach((el,i)=>el.value=[9,10,6,7,8,5,8,6][i]);
        leader();find('#rk-betrayal').value='1';find('#rk-disaster').value='0';
        find('#rk-sample').disabled=true;
+       find('.rk-fields + p').textContent='Rehearsal only · The sample is discarded after the ceremony.';
        error('Sample game loaded · 7 hours 12 minutes · 6 fictional reports. Phone votes are still real.');
      });
      async function begin(skip){
@@ -83,7 +84,10 @@ window.GalacticReckoning=(()=>{
            [0,5,1,2,3,6].forEach((kind,i)=>g.log.push({kind,seat:[1,1,0,2,3,4][i]%g.roster.length,other:null,round:i+1,status:'aired',number:g.after+i+1,note:'Rehearsal sample'}));
          }
          g.vp=points;g.finish=f;save();busy=false;
-         if(skip)ready();else vote(data);
+         if(skip){
+           if(g.form)bridge.request('close').catch(()=>{});
+           ready();
+         }else vote(data);
        }catch{
          busy=false;root.querySelectorAll('button,input,select').forEach(b=>b.disabled=false);
          error('Could not confirm the ballot. Retry to reconnect to the same vote.');
@@ -99,7 +103,7 @@ window.GalacticReckoning=(()=>{
       '<div class="rk-track"><i></i></div><p id="rk-error" role="status"></p>'+
       '<nav>'+action('extend','+30 seconds')+action('seal','Close voting ›',true)+'</nav></div>'+
       '<aside>'+CouncilQR(link)+'<a target="_blank" rel="noreferrer">Open ballot ↗</a></aside></div></div>';
-     find('a').href=link;
+     find('a').href=link;find('svg').setAttribute('aria-label','Scan to vote');
      const countdown=()=>{const n=Math.max(0,Math.ceil((seconds-Date.now())/1000));find('#rk-time').textContent=n+'s'};
      function update(data){
        if(!data.ballot)return;
@@ -138,10 +142,15 @@ window.GalacticReckoning=(()=>{
    function ready(){
      clearInterval(monitor);clearInterval(clock);++ticket;busy=false;
      const f=g.finish;
-     root.innerHTML='<div class="rk-wrap"><div class="rk-ready">'+icon(8)+'<small>'+label+' · '+(f.skip?'No ballot':f.turnout+' ballots sealed')+'</small>'+
+     root.innerHTML='<div class="rk-wrap"><div class="rk-ready">'+icon(8)+'<small>'+label+' · '+(f.skip?'No ballot':f.turnout+(f.turnout===1?' ballot sealed':' ballots sealed'))+'</small>'+
        '<h1>The Galactic Reckoning</h1><p>'+esc(g.roster[f.winner].name)+' · '+g.vp[f.winner]+' VP · '+A.honours(g,f).length+' awards</p>'+
        '<p>'+(g.practice?'Practice only. Nothing goes on your permanent record.':'Starting the ceremony records the winner and awards in this browser.')+'</p>'+
-       '<p id="rk-error" role="alert"></p><nav>'+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
+       '<p id="rk-error" role="alert"></p><nav>'+action('return','Exit ceremony')+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
+     on('return',()=>{
+       if(!f.saved&&!confirm('Exit without recording a winner? The table will close and this ballot will be discarded.'))return;
+       bridge.request('close').catch(()=>{});
+       leave(f.saved?result(g,f):{abandoned:true});
+     });
      on('play',()=>{
        if(busy)return;
        busy=true;

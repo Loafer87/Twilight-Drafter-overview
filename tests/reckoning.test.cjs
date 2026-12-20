@@ -38,3 +38,16 @@ test('phone voting and host award categories have the same order and no host key
  assert.doesNotMatch(form,/LIVE_COUNCIL|service_role|openVote|receipts|api\('seal'/);
  assert.match(form,/i!==Number\(voter.value\)/);
 });
+test('recording a preview result twice never writes to the shared Banana service or duplicates the game',()=>{
+ const store={version:2,meta:{joshuaChampionSeed:1,bananaAnchorAt:1,bananaAnchorHolderId:'1',bananaHolderId:'1'},events:[],achievements:{},profiles:roster.map(p=>({id:p.profileId,displayName:p.name})),sessions:[{players:roster,id:'game',status:'drafted',forecasts:s.forecasts}]};
+ let raw=JSON.stringify(store),requests=0;
+ const ctx=vm.createContext({localStorage:{getItem:()=>raw,setItem:(k,v)=>{raw=v}},fetch:()=>{requests++}});
+ vm.runInContext(load('council-memory.js'),ctx);
+ for(let i=0;i<2;i++){
+   const result=ctx.councilCompleteSession('game',{winnerId:'0',vp:10,chamberResults:{betrayal:'Realm C'},localOnly:true});
+   assert.equal(result.bananaHolderAfterId,'0');
+   assert.equal(result.bananaHolderBeforeId,'1');
+   assert.equal(result.chamberResults.betrayal,'Realm C');
+ }
+ assert.equal(requests,0);assert.equal(JSON.parse(raw).sessions.length,1);
+});

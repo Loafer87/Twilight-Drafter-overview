@@ -52,7 +52,7 @@ window.ReckoningAwards=(()=>{
   }
   for(const group of filed)if(!recipients.has(group[0].seat))add(group);
   for(const group of filed)add(group);
-  if(out.length<7&&finish.winner===g.roster.findIndex(p=>p.speaker)&&finish.winner===g.roster.findIndex(p=>p.name===g.holder)){
+  if(out.length<7&&g.holder&&finish.winner===g.roster.findIndex(p=>p.speaker)&&finish.winner===g.roster.findIndex(p=>p.name===g.holder)){
    const i=finish.winner;
    out.push({title:'Absolute Monarchy',category:'Rare distinction',icon:8,seats:[i],evidence:'Speaker · Champion · Banana defence',line:name(i)+', you held the Speaker token, defended the Banana and won. We are running out of ways to say conflict of interest.'});
   }
@@ -63,8 +63,8 @@ window.ReckoningAwards=(()=>{
   const minutes=Math.max(0,Math.floor((finish.time-g.started)/60000)),h=Math.floor(minutes/60),m=minutes%60;
   const duration=(h?h+' hour'+(h===1?'':'s')+' and ':'')+m+' minute'+(m===1?'':'s');
   const grades=ChamberForecasts.judge(session),slides=[
-   {type:'opening',kicker:'The Council reconvenes',title:'The Galactic Reckoning',detail:duration+' · Round '+g.round+' · '+finish.turnout+' ballots',
-    line:'After '+duration+' and '+aired.length+' aired report'+(aired.length===1?'':'s')+', the galaxy is finally at peace. Please keep your hands where the Council can see them.'}
+   {type:'opening',kicker:'The Council reconvenes',title:'The Galactic Reckoning',detail:duration+' · Round '+g.round+' · '+finish.turnout+(finish.turnout===1?' ballot':' ballots'),
+    line:duration+'. '+aired.length+' aired report'+(aired.length===1?'':'s')+'. The galaxy is finally at peace. Please keep your hands where the Council can see them.'}
   ];
   if(grades.graded)slides.push({type:'predictions',kicker:'Office of inconvenient evidence',title:grades.hits+' of '+grades.graded+' correct',grades:grades.calls,line:ChamberForecasts.recap(session)});
   for(const a of awards)slides.push({...a,type:'award',kicker:a.category,detail:a.seats.map(i=>g.roster[i].name).join(' & '),mood:'intrigued'});
@@ -72,10 +72,30 @@ window.ReckoningAwards=(()=>{
    const logs=aired.filter(e=>e.seat===i),rank=1+g.vp.filter(v=>v>g.vp[i]).length;
    const wins=awards.filter(a=>a.seats.includes(i)),last=logs.at(-1),score=g.vp[i],winner=i===finish.winner;
    const title=wins[0]?.title||(winner?'Sovereign elect':logs.length?'Person of interest':p.speaker?'Presiding officer':'Clean file');
-   const facts=[score+' VP',winner?'Winner':(g.vp.filter(v=>v===score).length>1?'Tied ':'')+'Rank '+rank,logs.length+' aired',wins.length+' honours'];
-   const review=last?'Round '+last.round+' put '+CouncilIncidents.types[last.kind][0].toLowerCase()+' in your file. '+(wins.length?'And now you have the hardware to prove you were here.':'The clerk has circled it twice.'):
-    wins.length?'No aired complaints. The ballot box had something to say, though.':
-    ['Your file is spotless. Either excellent conduct or excellent document disposal.','No aired complaints. The surveillance department is taking that personally.','A clean record. Our investigators will be returning their salaries.'][i%3];
+   const facts=[score+' VP',winner?'Winner':(g.vp.filter(v=>v===score).length>1?'Tied ':'')+'Rank '+rank,logs.length+' aired',wins.length+(wins.length===1?' honour':' honours')];
+   const rival=g.roster[last?.other]?.name;
+   const comment=[
+     'The betrayal report'+(rival?' involving '+rival:'')+' has been forwarded to everyone you might ever shake hands with.',
+     'The fleet disaster report is in. The navy is now recruiting people who can swim in a vacuum.',
+     'The extortion report has been filed. We cannot afford to open it.',
+     'A report from Mecatol Rex put you on the throne. I hope you enjoyed the view while it lasted.',
+     'Your tactical judgement was formally questioned. Our review board would also like to know what the hell that was.',
+     'Your turn made the minutes. It very nearly made the hours.',
+     'Royal security flagged you as a threat to the Banana. Please empty your pockets. Slowly.',
+     'Your case made it to the emergency docket. Legal would like their weekend back.'
+   ];
+   const quiet=[
+     'No complaints aired. Either excellent conduct or excellent document disposal.',
+     'Nothing in the incident log made it to air. Our surveillance budget is under review.',
+     'A clean file. Please pass your shredding technique on to the next delegation.',
+     'No aired incidents. The clerk has drawn a small, suspicious question mark.',
+     'No aired complaints. Somewhere, a very expensive lawyer is smiling.',
+     'A quiet evening on the record. The prosecutor went home early.',
+     'Nothing made the broadcast. You may collect your deposit at the door.',
+     'We have no aired reports on you. I find that deeply inconvenient.'
+   ];
+   const review=last?'Round '+last.round+'. '+comment[last.kind]:wins.length?
+    'No aired complaints. The table still put your name on '+wins[0].title+'.':quiet[i];
    slides.push({type:'review',seat:i,kicker:'Performance review · '+p.faction,title:p.name,detail:title,evidence:facts.join(' · '),
      line:p.name+', '+score+' victory point'+(score===1?'':'s')+'. '+review,mood:logs.length>1?'irritated':'suspicious'});
   });
