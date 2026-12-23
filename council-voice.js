@@ -57,7 +57,7 @@ async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnava
     }else source.connect(gain);
     gain.connect(comp);comp.connect(audioCtx.destination);councilVoiceSource=source;councilVoiceGain=gain;councilVoiceController=null;
     el?.classList.remove('voice-loading');el?.classList.add('voice-speaking');duckMusic(Math.max(3.5,buffer.duration/source.playbackRate.value+.8));source.onended=()=>{const stillCurrent=requestId===councilVoiceRequest;if(councilVoiceSource===source)councilVoiceSource=null;if(councilVoiceGain===gain)councilVoiceGain=null;el?.classList.remove('voice-speaking');if(!stillCurrent)return;window.CouncilLens?.stop();if(typeof onEnded==='function'&&councilVoiceEnabled){setTimeout(()=>{if(requestId===councilVoiceRequest&&councilVoiceEnabled)onEnded()},110)}else councilRestoreMusic()};
-    source.start();window.CouncilLens?.narration(source);if(typeof onStarted==='function')onStarted(bytes.provider);
+    source.start();window.CouncilLens?.narration(source);if(typeof onStarted==='function')onStarted(bytes.provider,buffer.duration/source.playbackRate.value);
   }catch(e){if(e?.name==='AbortError')return;el?.classList.remove('voice-loading','voice-speaking');if(councilVoiceController===controller)councilVoiceController=null;if(typeof onUnavailable==='function')onUnavailable();console.warn('Council voice unavailable',e);councilRestoreMusic();toast('AI voice uplink unavailable • text mode continues')}
 }
 function councilToggleVoice(){councilVoiceEnabled=!councilVoiceEnabled;localStorage.setItem(COUNCIL_VOICE_KEY,councilVoiceEnabled?'on':'off');if(!councilVoiceEnabled)councilStopVoice();councilUpdateVoiceButton();toast(councilVoiceEnabled?'AI-generated Council voice enabled':'Council voice muted')}

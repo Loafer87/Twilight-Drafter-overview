@@ -1,5 +1,5 @@
 // Render the separate closing shout during the team entrances
-// so the VS can land on the consonant even on a slow connection.
+// so the first consonant can follow the punch immediately.
 window.AllianceAnnouncer=(()=>{
   const word='FIGHT!';
   let loading;
@@ -61,14 +61,14 @@ window.AllianceAnnouncer=(()=>{
     const take=warm();
     if(!take)return;
     let cancelled=false;
-    const until=performance.now()+1550;
+    const until=performance.now()+420;
     const timer=setTimeout(async()=>{
       const audio=await take;
       if(!audio||cancelled||!box.open||!councilVoiceEnabled||performance.now()>until)return;
       councilSpeak(word,'fight',null,()=>{
         if(!cancelled&&box.open)box.querySelector('main>strong')?.classList.add('ap-roar');
       },null,audio,'','');
-    },680);
+    },0);
     return ()=>{cancelled=true;clearTimeout(timer)};
   }
   return {warm,cue};

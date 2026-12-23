@@ -38,7 +38,7 @@ window.AllianceFire=function(canvas){
   }
   let heat=new Float32Array(w*h),next=new Float32Array(w*h);
   let raf,last=-Infinity,t=0;
-  const start=performance.now()+650;
+  const start=performance.now();
   const sparks=[];
   function draw(now){
     if(!canvas.isConnected||motion.matches){ctx.clearRect(0,0,w,h);return}

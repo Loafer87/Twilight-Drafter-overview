@@ -32,7 +32,7 @@ function scene(provider='cartesia'){
   for(const file of ['council-voice.js','alliance/announcer.js'])
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
   const box={open:true,querySelector:()=>null};
-  const play=async()=>{const fn=timers.get(680);timers.delete(680);await fn?.();await new Promise(r=>setImmediate(r))};
+  const play=async()=>{const fn=timers.get(0);timers.delete(0);await fn?.();await new Promise(r=>setImmediate(r))};
   return {calls,starts,box,play,a:ctx.window.AllianceAnnouncer,mute:()=>vm.runInContext('councilVoiceEnabled=false',ctx)};
 }
 test('VS uses one pre-rendered stereo shout at impact, reusing it on replay',async()=>{
@@ -65,21 +65,21 @@ test('closing, replaying or muting before impact cancels the shout',async()=>{
   }
 });
 
-function faceOff(voice=true,withHost=false,count=2){
+function faceOff(voice=true,withHost=false,count=2,delayTitle=false){
   const nodes={},classes=new Set(),timers=new Map(),lines=[],events=[];
   const noop=()=>{};
   const box={
-    style:{setProperty:noop},classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))},
+    style:{setProperty(k,v){this[k]=v}},classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))},
     querySelector:k=>nodes[k]??={},setAttribute:noop,showModal(){this.open=true},
     close(){this.open=false;this.onclose()},remove:noop
   };
   const context=vm.createContext({
     window:{AllianceFire(){events.push('flames')},AllianceAnnouncer:{warm:noop,cue(){events.push('shout');return noop}}},
-    document:{createElement:()=>box,body:{append:noop}},Alliance:{esc:String,colour:String},
+    Image:class{},document:{createElement:()=>box,body:{append:noop}},Alliance:{esc:String,colour:String},
     AllianceIntel:{},CouncilSignal:{play:t=>{events.push(t)}},AbortController,initials:String,
     councilRemoteReaction:noop,councilStopVoice:noop,councilRestoreMusic:noop,councilVoiceEnabled:voice,
     councilFetchSpeechBytes:async text=>text,factions:[],
-    councilSpeak(text,mode,end,start,fail,prepared,_,mood){lines.push({text,end,start,fail,prepared,mood});start()},
+    councilSpeak(text,mode,end,start,fail,prepared,_,mood){lines.push({text,end,start,fail,prepared,mood});if(!delayTitle||text!=='Galactic Deathmatch!')start('ai',1.6)},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms},clearTimeout:ms=>timers.delete(ms)
   });
   if(withHost)vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/hype.js'),'utf8'),context);
@@ -87,50 +87,54 @@ function faceOff(voice=true,withHost=false,count=2){
   const teams=['Dawn','Dusk','Night','Solstice'].slice(0,count).map((name,i)=>({name,seats:[2*i,2*i+1]}));
   context.window.Protocol.reveal(teams,
     ['Alpha','Beta','Gamma','Delta','Echo','Foxtrot','Golf','Hotel'].slice(0,count*2).map(name=>({name,faction:'Sample'})));
-  return {classes,lines,events,box,timers,recast:()=>nodes['[data-cast]'].onclick(),next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
+  return {classes,lines,events,box,timers,nodes,recast:()=>nodes['[data-cast]'].onclick(),next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
     run:ms=>{const fn=timers.get(ms);timers.delete(ms);fn()}};
 }
-test('announced matchup, separate title, pause, one flaming VS and shout',async()=>{
-  const {classes,lines,events,run}=faceOff();
+test('the title starts the collision, the punch lands and one shout immediately follows',async()=>{
+  const {classes,lines,events,run,box,nodes}=faceOff(true,false,2,true);
   assert.match(lines[0].text,/Dawn. Alpha and Beta/);
   lines[0].end();run(700);
   assert.match(lines[1].text,/Dusk. Gamma and Delta/);
   lines[1].end();run(700);
   assert.ok(classes.has('ap-matchup'));
-  assert.equal(lines.length,2);
-  run(460);
   assert.equal(lines[2].text,'Dawn versus Dusk.');
   assert.equal(await lines[2].prepared,lines[2].text);
   assert.ok(classes.has('ap-intro'));
-  assert.deepEqual(events,['choir','warp','duel']);
+  assert.deepEqual(events,['choir','warp']);
   lines[2].end();lines[2].end();
-  assert.ok(classes.has('ap-title'));
+  assert.ok(classes.has('ap-forecast')&&!classes.has('ap-title'));
   assert.equal(lines[3].text,'Galactic Deathmatch!');
   assert.equal(await lines[3].prepared,lines[3].text);
-  lines[3].end();lines[3].end();
+  lines[3].start('ai',2.27);
+  assert.equal(box.style['--collision'],'2270ms');
+  assert.ok(classes.has('ap-title')&&!classes.has('ap-forecast'));
+  assert.match(nodes.main.innerHTML,/gauntlet.webp/);
+  assert.equal(events.at(-1),'duel');
+  run(1780);
+  assert.equal(events.at(-1),'impact');
   assert.ok(!events.includes('shout'));
-  run(220);run(1310);
+  lines[3].end();lines[3].end();
   assert.ok(!classes.has('ap-intro'));
-  assert.deepEqual(events,['choir','warp','duel','flames','shout','impact']);
+  assert.deepEqual(events,['choir','warp','duel','impact','flames','shout']);
 });
-test('replay and close invalidate queued matchup and title callbacks',()=>{
-  const {next,replay,run,box,lines,events,timers}=faceOff();
-  next();next();run(460);replay();lines[2].end();
-  next();next();run(460);lines[5].end();lines[6].end();
-  const late=timers.get(220);
-  box.close();late();
-  assert.ok(!events.includes('shout')&&!events.includes('flames'));
+test('replay and close invalidate queued matchup, impact and title callbacks',()=>{
+  const {next,replay,box,lines,events,timers}=faceOff();
+  next();next();replay();lines[2].end();
+  next();next();lines[5].end();
+  const late=timers.get(1110);
+  box.close();late();lines[6].end();
+  assert.ok(!events.includes('shout')&&!events.includes('flames')&&!events.includes('impact'));
 });
 test('unavailable narration and voice-off mode both release the finale in order',()=>{
-  const on=faceOff();on.next();on.next();on.run(460);on.lines[2].fail();on.lines[3].fail();
-  on.run(220);assert.ok(on.events.includes('flames'));
-  const off=faceOff(false);off.next();off.next();off.run(460);off.run(1250);off.run(1100);
-  off.run(220);off.run(1310);
+  const on=faceOff(true,false,2,true);on.next();on.next();on.lines[2].end();on.lines[3].fail();
+  assert.equal(on.box.style['--collision'],'1200ms');
+  on.run(710);on.run(1200);assert.ok(on.events.includes('flames'));
+  const off=faceOff(false);off.next();off.next();off.run(1250);off.run(710);off.run(1200);
   assert.equal(off.lines.length,0);
-  assert.deepEqual(off.events,['choir','warp','duel','flames','impact']);
+  assert.deepEqual(off.events,['choir','warp','duel','impact','flames']);
 });
 const ready=()=>new Promise(r=>setImmediate(r));
-for(const count of [2,3,4])test(count+' teams wait for the last description, slam, title and one shout',async()=>{
+for(const count of [2,3,4])test(count+' teams wait for the last description, then collide during the title before one shout',async()=>{
   const {lines,events,run,recast,replay,box,classes}=faceOff(true,true,count);
   await ready();
   for(let i=0;i<count;i++){
@@ -141,14 +145,14 @@ for(const count of [2,3,4])test(count+' teams wait for the last description, sla
   assert.doesNotMatch(lines[count].text,/versus|deathmatch|fight!/i);
   assert.ok(!events.includes('duel'));
   lines[count].end();
-  assert.equal(events.at(-1),'duel');
-  assert.ok(!classes.has('ap-forecast')&&classes.has('ap-matchup'));
-  run(460);
+  assert.ok(!events.includes('duel'));
+  assert.ok(classes.has('ap-forecast')&&classes.has('ap-matchup'));
   assert.equal(lines[count+1].text.split(' versus ').length,count);
   lines[count+1].end();
   assert.ok(classes.has('ap-title'));
   assert.equal(lines[count+2].text,'Galactic Deathmatch!');
-  lines[count+2].end();run(220);run(1310);
+  assert.equal(events.at(-1),'duel');
+  run(1110);lines[count+2].end();
   assert.equal(events.filter(e=>e==='shout').length,1);
   assert.equal(events.includes('flames'),count===2);
   replay();await ready();

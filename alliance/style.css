@@ -78,8 +78,8 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 .ap-fighter h3{font-size:clamp(18px,2.15vw,61px);margin:.25em 0}
 .ap-fighter div>span:last-child{color:var(--ink)}
 .ap-avatar{display:inline-grid;place-items:center;width:clamp(38px,6vh,105px);height:clamp(38px,6vh,105px);background:#060b19dd;border-radius:50%;border:2px solid var(--team);object-fit:cover;font-weight:bold}
-.ap-arena>b{position:absolute;left:50%;top:55%;translate:-50% -50%;font-size:min(11vw,21vh);color:#ffe695;transform:rotate(-9deg);animation:ap-hit .38s .65s both;text-shadow:0 .045em #d94922,0 .07em #350c0e,0 0 .4em #ff771b}
-.ap-theatre main>strong{display:block;animation:ap-hit .4s 1.65s both;color:#ffdb7d;font-size:min(8vh,9vw)}
+.ap-arena>b{position:absolute;left:50%;top:55%;translate:-50% -50%;font-size:min(11vw,21vh);color:#ffe695;transform:rotate(-9deg);animation:ap-hit .38s both;text-shadow:0 .045em #d94922,0 .07em #350c0e,0 0 .4em #ff771b}
+.ap-theatre main>strong{display:block;animation:ap-hit .32s both;color:#ffdb7d;font-size:min(8vh,9vw)}
 .ap-theatre footer{justify-content:center;margin-top:1em}
 .ap-theatre [data-exit]{background:#ebc072;color:#14121a}
 .ap-theatre [data-exit]:hover{color:#111}
@@ -132,8 +132,7 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 .ap-theatre.ap-speaking main>small{text-shadow:0 0 .7em #ffad42;color:#fff2c6}
 .ap-versus.ap-intro .ap-burst,.ap-versus.ap-intro .ap-arena>b{display:none}
 .ap-finale.ap-intro main>strong{visibility:hidden;animation:none}
-.ap-finale main>strong{animation-delay:.73s}
-.ap-finale main>strong.ap-roar{animation:ap-hit .38s .73s both,ap-roar .78s ease-out both}
+.ap-finale main>strong.ap-roar{animation:ap-hit .32s both,ap-roar .78s ease-out both}
 @keyframes ap-roar{0%,32%{color:#fff8d5;text-shadow:0 .055em #ae210c,0 0 .18em #ff902e,0 0 .65em #ff4200}}
 .ap-versus .ap-arena>b{z-index:2;pointer-events:none;isolation:isolate}
 .ap-versus .ap-arena>b canvas{position:absolute;z-index:-1;left:50%;top:50%;width:2.667em;height:2.333em;max-width:none;translate:-50% -70.54%;filter:drop-shadow(0 0 .062em #ff4700c9)}
@@ -146,8 +145,8 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 }
 @media(prefers-reduced-motion:reduce){.ap-versus .ap-arena>b canvas{display:none}}
 .ap-burst{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
-.ap-burst::before{content:'';position:absolute;inset:0;background:linear-gradient(103deg,transparent 47%,#ff7925aa 49.7%,#ffefce 50%,#ff8b18cc 50.3%,transparent 53%);animation:ap-blaze .47s .64s both}
-.ap-burst i{position:absolute;left:50%;top:55%;width:6vw;height:3px;opacity:0;background:linear-gradient(90deg,transparent,#ffab31,white);box-shadow:0 0 9px #ffa439;animation:ap-spark 1s .72s ease-out}
+.ap-burst::before{content:'';position:absolute;inset:0;background:linear-gradient(103deg,transparent 47%,#ff7925aa 49.7%,#ffefce 50%,#ff8b18cc 50.3%,transparent 53%);animation:ap-blaze .47s both}
+.ap-burst i{position:absolute;left:50%;top:55%;width:6vw;height:3px;opacity:0;background:linear-gradient(90deg,transparent,#ffab31,white);box-shadow:0 0 9px #ffa439;animation:ap-spark 1s ease-out}
 .ap-codes{margin-top:.6em;font-size:.83em;line-height:1.45;text-align:left}
 .ap-command label{display:flex;flex-direction:column;gap:.35em;margin:1em 0}
 .ap-command input[type=color]{width:100%!important}
@@ -185,7 +184,42 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 .ap-signal::after{transform:scaleX(-1)}
 .ap-signal .council-lens{--lens-tone:var(--caster,#ffca66);margin:0;width:clamp(55px,10vh,160px);height:auto;aspect-ratio:1}
 .ap-forecast main>.ap-comment{font-size:clamp(22px,min(3.2vw,5vh),66px);max-width:43ch;font-weight:600;line-height:1.23}
-.ap-matchup main>h1{visibility:hidden}
+
+.ap-matchup main>.ap-comment{color:#ffdf99;font:bold italic clamp(26px,min(5.5vw,8vh),112px)/1.1 Rajdhani,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+/* The title recording sets the clock for the cards, the punch and the recoil.
+   Keep these on the same animation timeline through the change to FIGHT. */
+.ap-title .ap-arena article{
+ animation:ap-converge var(--collision) linear both;
+}
+.ap-title .ap-wings:before{animation-delay:calc(var(--collision) * .26);animation-duration:calc(var(--collision) * .74)}
+.ap-title .n3 article:nth-child(2){--entry:0%;--rise:22%}
+@keyframes ap-converge{
+ 0%{opacity:0;transform:translate(var(--entry),var(--rise,0%)) scale(.84);animation-timing-function:cubic-bezier(.15,.5,.38,1)}
+ 38%{opacity:1;transform:translate(calc(var(--entry) * .3),calc(var(--rise,0%) * .38)) scale(.93);animation-timing-function:cubic-bezier(.25,.17,.86,.31)}
+ 100%{opacity:1;transform:none}
+}
+.ap-gauntlet{
+ position:absolute;z-index:4;left:50%;top:55%;translate:-50% -50%;
+ width:min(47vw,57dvh);height:auto;aspect-ratio:1;pointer-events:none;opacity:0;
+}
+.ap-title .ap-gauntlet{animation:ap-punch .84s calc(var(--collision) - .336s) linear both}
+.ap-title .ap-arena{animation:ap-recoil .29s var(--collision) ease-out}
+@keyframes ap-punch{
+ 0%{opacity:0;transform:scale(.09) rotate(-24deg);animation-timing-function:ease-in}
+ 19%{opacity:1;transform:scale(.39) rotate(-14deg);animation-timing-function:cubic-bezier(.72,0,.98,.7)}
+ 40%{opacity:1;transform:scale(1.12) rotate(3deg);filter:brightness(1.6)}
+ 49%{opacity:1;transform:scale(.96);filter:brightness(1)}
+ 70%{opacity:1;transform:scale(1)}
+ 100%{opacity:0;transform:scale(1.38);filter:brightness(2)}
+}
+@keyframes ap-recoil{
+ 0%,100%{transform:none}
+ 12%{transform:translateY(1.2%) scale(.979)}
+ 32%{transform:translate(-.38%,-.7%) scale(1.007)}
+ 59%{transform:translate(.16%,.24%)}
+}
+@media(prefers-reduced-motion:reduce){.ap-gauntlet{display:none}}
+
 .ap-title main>h1{animation:ap-stamp .42s cubic-bezier(.15,.7,.23,1) both}
 @keyframes ap-stamp{from{opacity:0;transform:scale(1.32);letter-spacing:.04em}75%{opacity:1;transform:scale(.98)}to{transform:scale(1)}}
 @media(min-width:921px){

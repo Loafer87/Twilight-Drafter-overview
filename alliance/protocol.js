@@ -35,6 +35,10 @@ window.Protocol=(()=>{
    const box=modal('Alliance face-off','<main></main><footer class="ap-actions"><button data-repeat>Replay</button><button data-cast>New announcer</button><button data-next>Next</button><button data-exit></button></footer>',true);
    const find=s=>box.querySelector(s);
    const duel=teams.length===2;
+   // Start fetching the gauntlet during the entrances, well before its first frame.
+   const gauntlet=new Image();
+   gauntlet.src='alliance/gauntlet.webp';
+   gauntlet.decode?.().catch(()=>{});
    const matchup=teams.map(team=>team.name).join(' versus ')+'.';
    const title='Galactic Deathmatch!';
    let calls;
@@ -90,7 +94,7 @@ window.Protocol=(()=>{
      box.classList.toggle('ap-intro',last);
      find('main').innerHTML=`<small class="ap-station">${castLabel}<span>${practice?'Rehearsal · ':''}${last?'Final transmission':'Challenger 0'+(i+1)}</span></small>
        ${last?'<div class="ap-signal" aria-hidden="true"><div class="incident-orb council-lens"></div></div><h1>Galactic Deathmatch</h1>':''}
-       <div class="ap-arena n${cards.length}">${cards.map(team=>panel(team,rows)).join('')}${versus?'<div class="ap-burst" aria-hidden="true">'+Array.from({length:36},(_,j)=>'<i style="--angle:'+j*10+'deg;--range:'+(12+j%7*4)+'vw"></i>').join('')+'</div><b><canvas aria-hidden="true"></canvas><span>VS</span></b>':''}</div>
+       <div class="ap-arena n${cards.length}">${cards.map(team=>panel(team,rows)).join('')}${last?'<img src="'+gauntlet.src+'" alt="" class="ap-gauntlet">':''}${versus?'<div class="ap-burst" aria-hidden="true">'+Array.from({length:36},(_,j)=>'<i style="--angle:'+j*10+'deg;--range:'+(12+j%7*4)+'vw"></i>').join('')+'</div><b><canvas aria-hidden="true"></canvas><span>VS</span></b>':''}</div>
        ${last?'<strong>FIGHT!</strong>':''}<p class="ap-comment" aria-live="polite">${esc(pending)}</p>`;
      find('[data-next]').hidden=last;
      find('[data-exit]').textContent=last?exit:'Skip face-off';
@@ -115,45 +119,51 @@ window.Protocol=(()=>{
            clearTimeout(timer);
            timer=setTimeout(()=>{if(active())fn()},delay);
          };
-         function say(words,bytes,readingTime,done){
-           if(!councilVoiceEnabled){after(readingTime,done);return}
+         function say(words,bytes,readingTime,done,onStart){
+           if(!councilVoiceEnabled){onStart?.(readingTime);after(readingTime,done);return}
            let finished=false,started=false;
-           const finish=(wait=0)=>{
+           const finish=()=>{
              if(finished||!active())return;
              finished=true;clearTimeout(timer);box.classList.remove('ap-speaking');
-             if(wait)after(wait,done);else done();
+             if(!started){onStart?.(readingTime);after(readingTime,done)}else done();
            };
            const timeout=()=>{
              if(finished||!active())return;
              councilStopVoice();finish();
            };
            after(Math.max(6500,readingTime),timeout);
-           councilSpeak(words,'verdict',()=>finish(),()=>{
+           councilSpeak(words,'verdict',()=>finish(),(_provider,seconds)=>{
              if(finished||!active())return;
              started=true;box.classList.add('ap-speaking');after(30000,timeout);
-           },()=>finish(started?0:readingTime),bytes,'',mood);
+             onStart?.(Math.round(seconds*1000)||readingTime);
+           },finish,bytes,'',mood);
          }
-         function slam(){
-           box.classList.remove('ap-forecast');
+         function announceMatchup(){
+           // Call the names over the Council lens. Keep the portraits offstage
+           // until the title audio actually starts, including on a slow decode.
            box.classList.add('ap-matchup');
-           fx=CouncilSignal.play('duel',volume,!!councilVoiceEnabled);
-           after(460,()=>say(matchup,calls?.matchup,1250,announceTitle));
+           caption.textContent=matchup;
+           say(matchup,calls?.matchup,1250,()=>{
+             say(title,calls?.title,1200,land,converge);
+           });
          }
-         function announceTitle(){
-           box.classList.remove('ap-matchup');
+         function converge(duration){
+           box.style.setProperty('--collision',duration+'ms');
+           box.classList.remove('ap-forecast','ap-matchup');
            box.classList.add('ap-title');
-           say(title,calls?.title,1100,()=>after(220,land));
+           fx=CouncilSignal.play('duel',councilVoiceEnabled?volume*.55:volume,!!councilVoiceEnabled);
+           // The impact sample has a half-second wind-up before its first hit.
+           impact=setTimeout(()=>{
+             if(active())hit=CouncilSignal.play('impact',councilVoiceEnabled?volume*.62:volume,!!councilVoiceEnabled);
+           },Math.max(0,duration-490));
          }
          function land(){
            box.classList.remove('ap-intro');
            if(versus)fire=window.AllianceFire?.(find('.ap-arena>b canvas'));
            if(councilVoiceEnabled)shout=window.AllianceAnnouncer?.cue(box);
-           impact=setTimeout(()=>{
-             if(active())hit=CouncilSignal.play('impact',shout?volume*.58:volume);
-           },1310);
          }
-         if(line)say(line,audio,Math.max(3100,Math.min(9500,850+line.length*41)),slam);
-         else slam();
+         if(line)say(line,audio,Math.max(3100,Math.min(9500,850+line.length*41)),announceMatchup);
+         else announceMatchup();
          return;
        }
        const advance=delay=>{if(last||!active())return;clearTimeout(timer);timer=setTimeout(()=>go(i+1),delay)};
