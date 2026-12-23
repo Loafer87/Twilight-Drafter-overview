@@ -65,7 +65,7 @@ test('closing, replaying or muting before impact cancels the shout',async()=>{
   }
 });
 
-function faceOff(voice=true,withHost=false){
+function faceOff(voice=true,withHost=false,count=2){
   const nodes={},classes=new Set(),timers=new Map(),lines=[],events=[];
   const noop=()=>{};
   const box={
@@ -84,53 +84,84 @@ function faceOff(voice=true,withHost=false){
   });
   if(withHost)vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/hype.js'),'utf8'),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/protocol.js'),'utf8'),context);
-  context.window.Protocol.reveal([{name:'Dawn',seats:[0,1]},{name:'Dusk',seats:[2,3]}],
-    ['Alpha','Beta','Gamma','Delta'].map(name=>({name,faction:'Sample'})));
-  return {classes,lines,events,box,recast:()=>nodes['[data-cast]'].onclick(),next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
+  const teams=['Dawn','Dusk','Night','Solstice'].slice(0,count).map((name,i)=>({name,seats:[2*i,2*i+1]}));
+  context.window.Protocol.reveal(teams,
+    ['Alpha','Beta','Gamma','Delta','Echo','Foxtrot','Golf','Hotel'].slice(0,count*2).map(name=>({name,faction:'Sample'})));
+  return {classes,lines,events,box,timers,recast:()=>nodes['[data-cast]'].onclick(),next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
     run:ms=>{const fn=timers.get(ms);timers.delete(ms);fn()}};
 }
-test('the full introduction ends before the single flaming VS and shout',async()=>{
+test('announced matchup, separate title, pause, one flaming VS and shout',async()=>{
   const {classes,lines,events,run}=faceOff();
   assert.match(lines[0].text,/Dawn. Alpha and Beta/);
   lines[0].end();run(700);
   assert.match(lines[1].text,/Dusk. Gamma and Delta/);
   lines[1].end();run(700);
-  assert.equal(lines[2].text,'Dawn versus Dusk. Galactic deathmatch.');
+  assert.ok(classes.has('ap-matchup'));
+  assert.equal(lines.length,2);
+  run(460);
+  assert.equal(lines[2].text,'Dawn versus Dusk.');
   assert.equal(await lines[2].prepared,lines[2].text);
   assert.ok(classes.has('ap-intro'));
   assert.deepEqual(events,['choir','warp','duel']);
-  lines[2].end();lines[2].end();run(1310);
+  lines[2].end();lines[2].end();
+  assert.ok(classes.has('ap-title'));
+  assert.equal(lines[3].text,'Galactic Deathmatch!');
+  assert.equal(await lines[3].prepared,lines[3].text);
+  lines[3].end();lines[3].end();
+  assert.ok(!events.includes('shout'));
+  run(220);run(1310);
   assert.ok(!classes.has('ap-intro'));
   assert.deepEqual(events,['choir','warp','duel','flames','shout','impact']);
 });
-test('replay and close invalidate queued matchup callbacks',()=>{
-  const {next,replay,box,lines,events}=faceOff();
-  next();next();replay();lines[2].end();
-  next();next();box.close();lines[5].end();
+test('replay and close invalidate queued matchup and title callbacks',()=>{
+  const {next,replay,run,box,lines,events,timers}=faceOff();
+  next();next();run(460);replay();lines[2].end();
+  next();next();run(460);lines[5].end();lines[6].end();
+  const late=timers.get(220);
+  box.close();late();
   assert.ok(!events.includes('shout')&&!events.includes('flames'));
 });
-test('unavailable narration and voice-off mode both release the finale',()=>{
-  const on=faceOff();on.next();on.next();on.lines[2].fail();assert.ok(on.events.includes('flames'));
-  const off=faceOff(false);off.next();off.next();off.run(1310);
+test('unavailable narration and voice-off mode both release the finale in order',()=>{
+  const on=faceOff();on.next();on.next();on.run(460);on.lines[2].fail();on.lines[3].fail();
+  on.run(220);assert.ok(on.events.includes('flames'));
+  const off=faceOff(false);off.next();off.next();off.run(460);off.run(1250);off.run(1100);
+  off.run(220);off.run(1310);
   assert.equal(off.lines.length,0);
   assert.deepEqual(off.events,['choir','warp','duel','flames','impact']);
 });
-
-test('one personality serves the full card, Replay keeps its performance and New announcer replaces it',async()=>{
-  const {lines,events,run,recast,replay,box}=faceOff(true,true);
-  const ready=()=>new Promise(r=>setImmediate(r));
+const ready=()=>new Promise(r=>setImmediate(r));
+for(const count of [2,3,4])test(count+' teams wait for the last description, slam, title and one shout',async()=>{
+  const {lines,events,run,recast,replay,box,classes}=faceOff(true,true,count);
   await ready();
-  lines[0].end();run(700);await ready();
-  lines[1].end();run(700);await ready();
+  for(let i=0;i<count;i++){
+    lines[i].end();run(700);await ready();
+  }
   assert.equal(new Set(lines.map(l=>l.mood)).size,1);
-  assert.match(lines[2].text,/Dawn versus Dusk\. Galactic deathmatch\.$/);
-  assert.equal(await lines[2].prepared,lines[2].text);
-  lines[2].end();run(1310);
-  assert.deepEqual(events,['choir','warp','duel','flames','shout','impact']);
+  assert.ok(classes.has('ap-forecast'));
+  assert.doesNotMatch(lines[count].text,/versus|deathmatch|fight!/i);
+  assert.ok(!events.includes('duel'));
+  lines[count].end();
+  assert.equal(events.at(-1),'duel');
+  assert.ok(!classes.has('ap-forecast')&&classes.has('ap-matchup'));
+  run(460);
+  assert.equal(lines[count+1].text.split(' versus ').length,count);
+  lines[count+1].end();
+  assert.ok(classes.has('ap-title'));
+  assert.equal(lines[count+2].text,'Galactic Deathmatch!');
+  lines[count+2].end();run(220);run(1310);
+  assert.equal(events.filter(e=>e==='shout').length,1);
+  assert.equal(events.includes('flames'),count===2);
   replay();await ready();
-  assert.equal(lines[3].prepared,lines[0].prepared);
-  assert.equal(lines[3].text,lines[0].text);
+  assert.equal(lines.at(-1).prepared,lines[0].prepared);
+  assert.equal(lines.at(-1).text,lines[0].text);
   recast();await ready();
-  assert.notEqual(lines[4].mood,lines[3].mood);
+  assert.notEqual(lines.at(-1).mood,lines[0].mood);
   box.close();
+});
+test('a muted forecast remains readable before the two panels arrive',async()=>{
+  const {classes,events,next,timers,run}=faceOff(false,true);
+  next();next();await ready();
+  assert.ok(classes.has('ap-forecast')&&!events.includes('duel'));
+  const [delay]=timers.keys();assert.ok(delay>=3100);
+  run(delay);assert.ok(classes.has('ap-matchup'));
 });
