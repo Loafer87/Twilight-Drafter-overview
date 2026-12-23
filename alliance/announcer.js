@@ -1,4 +1,4 @@
-// The two-team standoff has one spoken cue. Render it during the entrances
+// Render the separate closing shout during the team entrances
 // so the VS can land on the consonant even on a slow connection.
 window.AllianceAnnouncer=(()=>{
   const word='FIGHT!';

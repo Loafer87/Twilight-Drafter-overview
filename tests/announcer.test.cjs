@@ -64,3 +64,53 @@ test('closing, replaying or muting before impact cancels the shout',async()=>{
     await play();assert.equal(starts.length,0);
   }
 });
+
+function faceOff(voice=true){
+  const nodes={},classes=new Set(),timers=new Map(),lines=[],events=[];
+  const noop=()=>{};
+  const box={
+    classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))},
+    querySelector:k=>nodes[k]??={},setAttribute:noop,showModal(){this.open=true},
+    close(){this.open=false;this.onclose()},remove:noop
+  };
+  const context=vm.createContext({
+    window:{AllianceFire(){events.push('flames')},AllianceAnnouncer:{warm:noop,cue(){events.push('shout');return noop}}},
+    document:{createElement:()=>box,body:{append:noop}},Alliance:{esc:String,colour:String},
+    AllianceIntel:{},CouncilSignal:{play:t=>{events.push(t)}},AbortController,initials:String,
+    councilRemoteReaction:noop,councilStopVoice:noop,councilRestoreMusic:noop,councilVoiceEnabled:voice,
+    councilFetchSpeechBytes:async text=>text,factions:[],
+    councilSpeak(text,mode,end,start,fail,prepared){lines.push({text,end,start,fail,prepared});start()},
+    setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms},clearTimeout:ms=>timers.delete(ms)
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/protocol.js'),'utf8'),context);
+  context.window.Protocol.reveal([{name:'Dawn',seats:[0,1]},{name:'Dusk',seats:[2,3]}],
+    ['Alpha','Beta','Gamma','Delta'].map(name=>({name,faction:'Sample'})));
+  return {classes,lines,events,box,next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
+    run:ms=>{const fn=timers.get(ms);timers.delete(ms);fn()}};
+}
+test('the full introduction ends before the single flaming VS and shout',async()=>{
+  const {classes,lines,events,run}=faceOff();
+  assert.match(lines[0].text,/Dawn. Alpha and Beta/);
+  lines[0].end();run(700);
+  assert.match(lines[1].text,/Dusk. Gamma and Delta/);
+  lines[1].end();run(700);
+  assert.equal(lines[2].text,'Dawn versus Dusk. Galactic deathmatch.');
+  assert.equal(await lines[2].prepared,lines[2].text);
+  assert.ok(classes.has('ap-intro'));
+  assert.deepEqual(events,['choir','warp','duel']);
+  lines[2].end();lines[2].end();run(1310);
+  assert.ok(!classes.has('ap-intro'));
+  assert.deepEqual(events,['choir','warp','duel','flames','shout','impact']);
+});
+test('replay and close invalidate queued matchup callbacks',()=>{
+  const {next,replay,box,lines,events}=faceOff();
+  next();next();replay();lines[2].end();
+  next();next();box.close();lines[5].end();
+  assert.ok(!events.includes('shout')&&!events.includes('flames'));
+});
+test('unavailable narration and voice-off mode both release the finale',()=>{
+  const on=faceOff();on.next();on.next();on.lines[2].fail();assert.ok(on.events.includes('flames'));
+  const off=faceOff(false);off.next();off.next();off.run(1310);
+  assert.equal(off.lines.length,0);
+  assert.deepEqual(off.events,['choir','warp','duel','flames','impact']);
+});
