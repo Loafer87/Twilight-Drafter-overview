@@ -1,6 +1,8 @@
 // Heat rises from the two glyphs in a fixed-size surface, even on a 4K TV.
 // The text above it stays sharp and readable if animation is disabled.
-window.AllianceFire=function(canvas){
+// Do the one-time fuel and turbulence work before the title starts.
+window.AllianceFire=canvas=>window.AllianceFire.prepare(canvas)?.();
+window.AllianceFire.prepare=function(canvas){
   if(!canvas)return;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   if(motion.matches)return;
@@ -38,7 +40,7 @@ window.AllianceFire=function(canvas){
   }
   let heat=new Float32Array(w*h),next=new Float32Array(w*h);
   let raf,last=-Infinity,t=0;
-  const start=performance.now();
+  let start;
   const sparks=[];
   function draw(now){
     if(!canvas.isConnected||motion.matches){ctx.clearRect(0,0,w,h);return}
@@ -81,6 +83,9 @@ window.AllianceFire=function(canvas){
     }
     ctx.globalAlpha=1;
   }
-  raf=requestAnimationFrame(draw);
-  return ()=>cancelAnimationFrame(raf);
+  return ()=>{
+    start=performance.now();
+    raf=requestAnimationFrame(draw);
+    return ()=>cancelAnimationFrame(raf);
+  };
 };

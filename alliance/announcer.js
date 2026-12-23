@@ -3,6 +3,34 @@
 window.AllianceAnnouncer=(()=>{
   const word='FIGHT!';
   let loading;
+  // Decode the short calls in advance. Ignore only quiet padding outside the
+  // spoken phrase. Preserve breaths, pauses between words and final consonants.
+  async function prepareCall(bytes){
+    if(!bytes)return null;
+    try{
+      ensureAudio();
+      const clip=await audioCtx.decodeAudioData(bytes.slice(0));
+      const rate=clip.sampleRate,channels=clip.numberOfChannels;
+      const tracks=Array.from({length:channels},(_,i)=>clip.getChannelData(i));
+      let first=clip.length,last=-1;
+      for(const track of tracks){
+        for(let i=0;i<track.length;i++){
+          if(Math.abs(track[i])<.001)continue;
+          if(i<first)first=i;
+          if(i>last)last=i;
+        }
+      }
+      if(last<first)return null;
+      const start=Math.max(0,first-Math.round(rate*.035));
+      const end=Math.min(clip.length,last+1+Math.round(rate*.055));
+      let buffer=clip;
+      if(start||end<clip.length){
+        buffer=audioCtx.createBuffer(channels,end-start,rate);
+        tracks.forEach((track,i)=>buffer.getChannelData(i).set(track.subarray(start,end)));
+      }
+      return {buffer,provider:bytes.provider};
+    }catch{return bytes}
+  }
   function stadium(ctx,take){
     const rate=take.sampleRate,src=take.getChannelData(0);
     let peak=0;
@@ -17,7 +45,7 @@ window.AllianceAnnouncer=(()=>{
     if(duration<.09||duration>2.5)throw Error('Unexpected take length');
     // Keep the initial F audible. Reinforce the vowel with a lower double,
     // then scatter short, progressively darker reflections across the arena.
-    const speed=duration<.52 ? .88 : .95;
+    const speed=1;
     const out=ctx.createBuffer(2,Math.ceil((duration/(speed*.90)+.61)*rate),rate);
     const norm=.92/peak;
     for(let ch=0;ch<2;ch++){
@@ -31,12 +59,12 @@ window.AllianceAnnouncer=(()=>{
         }
       }
       layer(0,speed,1,1);
-      layer(ch ? .019 : .013,speed*.91,.32,.58);
-      for(let j=0;j<29;j++){
+      layer(ch ? .019 : .013,speed*.95,.13,.58);
+      for(let j=0;j<15;j++){
         const at=.044+j*.018+(ch ? .006 : .001)*Math.sin(j*4+ch);
-        layer(at,speed*(1+.009*Math.cos(j*12)),(j%2?-1:1)*.096*Math.exp(-at*5),.46/(1+at*6));
+        layer(at,speed*(1+.009*Math.cos(j*12)),(j%2?-1:1)*.055*Math.exp(-at*5),.46/(1+at*6));
       }
-      for(let i=0;i<dst.length;i++)dst[i]=.88*Math.tanh(dst[i]*1.85);
+      for(let i=0;i<dst.length;i++)dst[i]=.84*Math.tanh(dst[i]*1.38);
     }
     return out;
   }
@@ -62,14 +90,13 @@ window.AllianceAnnouncer=(()=>{
     if(!take)return;
     let cancelled=false;
     const until=performance.now()+420;
-    const timer=setTimeout(async()=>{
-      const audio=await take;
+    take.then(audio=>{
       if(!audio||cancelled||!box.open||!councilVoiceEnabled||performance.now()>until)return;
       councilSpeak(word,'fight',null,()=>{
         if(!cancelled&&box.open)box.querySelector('main>strong')?.classList.add('ap-roar');
       },null,audio,'','');
-    },0);
-    return ()=>{cancelled=true;clearTimeout(timer)};
+    });
+    return ()=>{cancelled=true};
   }
-  return {warm,cue};
+  return {warm,cue,prepareCall};
 })();

@@ -15,9 +15,9 @@ window.CouncilSignal=(()=>{
     loading.set(key,task);
     return task;
   }
-  function preload(){
+  function preload(keys=clips){
     if(typeof fetch!=='function')return;
-    return Promise.all(clips.map(load));
+    return Promise.all(keys.map(load));
   }
   const volumeLevel=v=>Math.pow(Math.min(1,Math.max(0,v/100)),.75);
   function sample(ctx,clip,key,volume,narrated){

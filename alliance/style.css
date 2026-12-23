@@ -189,14 +189,18 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 /* The title recording sets the clock for the cards, the punch and the recoil.
    Keep these on the same animation timeline through the change to FIGHT. */
 .ap-title .ap-arena article{
- animation:ap-converge var(--collision) linear both;
+ /* One continuous approach. No mid-flight ease-out or long slow crawl. */
+ --entry:-78%;
+ animation:ap-converge var(--collision) cubic-bezier(.36,.26,.71,.53) both;
 }
+.ap-title .ap-arena article:nth-child(even){--entry:78%}
+.ap-title .ap-art{animation:none}
 .ap-title .ap-wings:before{animation-delay:calc(var(--collision) * .26);animation-duration:calc(var(--collision) * .74)}
-.ap-title .n3 article:nth-child(2){--entry:0%;--rise:22%}
+.ap-title .ap-arena.n3 article:nth-child(2){--entry:0%;--rise:22%}
 @keyframes ap-converge{
- 0%{opacity:0;transform:translate(var(--entry),var(--rise,0%)) scale(.84);animation-timing-function:cubic-bezier(.15,.5,.38,1)}
- 38%{opacity:1;transform:translate(calc(var(--entry) * .3),calc(var(--rise,0%) * .38)) scale(.93);animation-timing-function:cubic-bezier(.25,.17,.86,.31)}
- 100%{opacity:1;transform:none}
+ from{opacity:0;transform:translate3d(var(--entry),var(--rise,0%),0) scale(.94)}
+ 20%{opacity:1}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1)}
 }
 .ap-gauntlet{
  position:absolute;z-index:4;left:50%;top:55%;translate:-50% -50%;
@@ -221,7 +225,7 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 @media(prefers-reduced-motion:reduce){.ap-gauntlet{display:none}}
 
 .ap-title main>h1{animation:ap-stamp .42s cubic-bezier(.15,.7,.23,1) both}
-@keyframes ap-stamp{from{opacity:0;transform:scale(1.32);letter-spacing:.04em}75%{opacity:1;transform:scale(.98)}to{transform:scale(1)}}
+@keyframes ap-stamp{from{opacity:0;transform:scale(1.32)}75%{opacity:1;transform:scale(.98)}to{transform:scale(1)}}
 @media(min-width:921px){
  .ap-theatre .ap-arena.n1{margin-block:1em}
  .ap-theatre .ap-arena.n4{margin-block:.55em}

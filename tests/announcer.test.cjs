@@ -6,7 +6,7 @@ function scene(provider='cartesia'){
   const noop=()=>{},calls=[],starts=[],timers=new Map();
   const buffer=(channels,n,rate)=>{
     const data=Array.from({length:channels},()=>new Float32Array(n));
-    return {getChannelData:i=>data[i],sampleRate:rate,duration:n/rate};
+    return {length:n,numberOfChannels:channels,getChannelData:i=>data[i],sampleRate:rate,duration:n/rate};
   };
   const audioCtx={
     destination:{},createBuffer:buffer,
@@ -33,7 +33,7 @@ function scene(provider='cartesia'){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
   const box={open:true,querySelector:()=>null};
   const play=async()=>{const fn=timers.get(0);timers.delete(0);await fn?.();await new Promise(r=>setImmediate(r))};
-  return {calls,starts,box,play,a:ctx.window.AllianceAnnouncer,mute:()=>vm.runInContext('councilVoiceEnabled=false',ctx)};
+  return {ctx,calls,starts,box,play,a:ctx.window.AllianceAnnouncer,mute:()=>vm.runInContext('councilVoiceEnabled=false',ctx)};
 }
 test('VS uses one pre-rendered stereo shout at impact, reusing it on replay',async()=>{
   const {a,calls,starts,box,play}=scene();
@@ -168,4 +168,46 @@ test('a muted forecast remains readable before the two panels arrive',async()=>{
   assert.ok(classes.has('ap-forecast')&&!events.includes('duel'));
   const [delay]=timers.keys();assert.ok(delay>=3100);
   run(delay);assert.ok(classes.has('ap-matchup'));
+});
+
+test('trim only outside the call, keeping consonant margins and the full spoken duration',async()=>{
+  const {a,ctx,starts}=scene();
+  const take=await a.prepareCall(new ArrayBuffer(4));
+  assert.ok(Math.abs(take.buffer.duration-.59)<.001);
+  const samples=take.buffer.getChannelData(0);
+  assert.ok(samples.slice(0,275).every(x=>x===0));
+  assert.ok(samples.slice(-438).every(x=>x===0));
+  assert.ok(samples.slice(279,320).some(x=>Math.abs(x)>.3));
+  let duration;
+  await ctx.councilSpeak('Galactic Deathmatch!','arena',null,(_,s)=>duration=s,null,take,'','legend');
+  assert.equal(starts[0],take.buffer);
+  assert.equal(duration,take.buffer.duration);
+});
+test('all five announcers keep their native pitch and server direction, standard verdict rate is unchanged',async()=>{
+  const {ctx,calls}=scene();
+  for(const mood of ['ring','blood','legend','clerk','glitch']){
+    let duration;
+    await ctx.councilSpeak('Vanguard versus Eclipse.','arena',null,(_,s)=>duration=s,null,null,'',mood);
+    assert.equal(duration,1);
+    assert.equal(calls.at(-1).mode,'verdict');
+  }
+  assert.equal(new Set(calls.map(v=>v.directorMode)).size,5);
+  let normal;
+  await ctx.councilSpeak('Verdict','verdict',null,(_,s)=>normal=s,null,null,'','legend');
+  assert.equal(normal,1/.91);
+});
+test('fire is primed offstage and can be stopped without leaving a draw loop',()=>{
+  const noop=()=>{},pending=new Map();let reads=0;
+  const context=vm.createContext({window:{},matchMedia:()=>({matches:false}),performance:{now:()=>42},
+    requestAnimationFrame:f=>{pending.set(1,f);return 1},cancelAnimationFrame:id=>pending.delete(id)});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/fire.js'),'utf8'),context);
+  const pixels=()=>({data:new Uint8ClampedArray(256*224*4)});
+  const canvas={isConnected:true,getContext:()=>({clearRect:noop,fillText:noop,createImageData:pixels,
+    measureText:()=>({actualBoundingBoxAscent:63,actualBoundingBoxDescent:0}),
+    getImageData:()=>{reads++;return pixels()}})};
+  const ignite=context.window.AllianceFire.prepare(canvas);
+  assert.equal(reads,1);assert.equal(pending.size,0);
+  const stop=ignite();
+  assert.equal(reads,1);assert.equal(pending.size,1);
+  stop();assert.equal(pending.size,0);
 });

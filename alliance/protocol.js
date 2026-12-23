@@ -54,10 +54,15 @@ window.Protocol=(()=>{
      return !signal.aborted&&councilVoiceEnabled&&line?
        councilFetchSpeechBytes(line,'verdict',signal,'',mood).catch(()=>null):null;
    }
+   function shortCall(text,mood){
+     const audio=recording(text,mood,cancel.signal);
+     const prepare=window.AllianceAnnouncer?.prepareCall;
+     return audio&&prepare?audio.then(prepare):audio;
+   }
    function warmFinale(){
      if(!calls&&councilVoiceEnabled){
        const mood=host?.style.mood||'unstable';
-       calls={matchup:recording(matchup,mood,cancel.signal),title:recording(title,mood,cancel.signal)};
+       calls={matchup:shortCall(matchup,mood),title:shortCall(title,mood)};
      }
    }
    function script(i,tag){
@@ -113,6 +118,8 @@ window.Protocol=(()=>{
        caption.textContent=text;
        if(host)find('.ap-caster').title=generated?'AI commentary':'Council script';
        if(last){
+         const canvas=versus?find('.ap-arena>b canvas'):null;
+         const ignite=canvas&&window.AllianceFire?.prepare?.(canvas);
          // The description, matchup and title are separate recordings. Advance on
          // their actual endings, even when the announcer or team names change.
          const after=(delay,fn)=>{
@@ -132,7 +139,7 @@ window.Protocol=(()=>{
              councilStopVoice();finish();
            };
            after(Math.max(6500,readingTime),timeout);
-           councilSpeak(words,'verdict',()=>finish(),(_provider,seconds)=>{
+           councilSpeak(words,'arena',()=>finish(),(_provider,seconds)=>{
              if(finished||!active())return;
              started=true;box.classList.add('ap-speaking');after(30000,timeout);
              onStart?.(Math.round(seconds*1000)||readingTime);
@@ -159,7 +166,8 @@ window.Protocol=(()=>{
          }
          function land(){
            box.classList.remove('ap-intro');
-           if(versus)fire=window.AllianceFire?.(find('.ap-arena>b canvas'));
+           if(ignite)fire=ignite();
+           else if(versus&&!window.AllianceFire?.prepare)fire=window.AllianceFire?.(canvas);
            if(councilVoiceEnabled)shout=window.AllianceAnnouncer?.cue(box);
          }
          if(line)say(line,audio,Math.max(3100,Math.min(9500,850+line.length*41)),announceMatchup);
@@ -169,7 +177,7 @@ window.Protocol=(()=>{
        const advance=delay=>{if(last||!active())return;clearTimeout(timer);timer=setTimeout(()=>go(i+1),delay)};
        const readTime=Math.max(4100,Math.min(10000,1100+text.length*41));
        advance(councilVoiceEnabled?16000:readTime);
-       if(councilVoiceEnabled)councilSpeak(line,'verdict',()=>{
+       if(councilVoiceEnabled)councilSpeak(line,'arena',()=>{
          if(!active())return;
          box.classList.remove('ap-speaking');advance(700);
        },()=>{
@@ -178,6 +186,7 @@ window.Protocol=(()=>{
        },()=>advance(readTime),audio,'',mood);
      }
    }
+   CouncilSignal.preload?.(['duel','impact']);
    cast();
    find('[data-cast]').onclick=()=>{cast();go(0)};
    find('[data-repeat]').onclick=()=>go(0);

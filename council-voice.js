@@ -39,14 +39,18 @@ async function councilFetchSpeechBytes(text,mode,signal=null,directorMode='',moo
   bytes.provider=r.headers.get('X-Council-Voice-Provider')||'ai';
   return bytes}
 async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnavailable=null,preparedBytesPromise=null,directorMode='',mood=null){
+  // Alliance lines already have directed cadence from synthesis. A second
+  // playback-rate change would also shift pitch between the lines and shout.
+  const arena=mode==='arena';
+  if(arena)mode='verdict';
   if(mood===null&&mode!=='achievement')mood=window.CouncilLens?.active()?.dataset?.mood;
   if(!councilVoiceEnabled||!String(text||'').trim()){if(typeof onUnavailable==='function')onUnavailable();return}
   councilStopVoice(false);const requestId=++councilVoiceRequest,el=$('#councilIntel');el?.classList.add('voice-loading');let controller=null;
   try{
     let bytes=null;if(preparedBytesPromise)bytes=await preparedBytesPromise;if(!bytes){controller=new AbortController();councilVoiceController=controller;bytes=await councilFetchSpeechBytes(text,mode,controller.signal,directorMode,mood)}
-    if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=mode==='fight'&&bytes.buffer?.getChannelData?bytes.buffer:await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
+    if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=(arena||mode==='fight')&&bytes.buffer?.getChannelData?bytes.buffer:await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
     const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),comp=audioCtx.createDynamicsCompressor();gain.gain.value=Math.min(1.5,councilVoiceVolume*(mode==='achievement'?1.04:1));comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.16;source.buffer=buffer;
-    source.playbackRate.value=councilPerformances[mood]?.rate||1;
+    source.playbackRate.value=arena?1:(councilPerformances[mood]?.rate||1);
     if(window.CouncilLens?.active()?.closest?.('[data-cue="boot"]')){
       // Damaged radio channel resolves to the regular voice on the first line.
       const filter=audioCtx.createBiquadFilter(),t=audioCtx.currentTime;
