@@ -124,7 +124,16 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 .ap-versus .ap-wings:before{content:'';position:absolute;bottom:0;left:0;right:0;height:10px;background:repeating-linear-gradient(110deg,transparent 0 4.5%,#050813 4.5% 5%),var(--team);transform-origin:left;animation:ap-power .82s .5s backwards}
 .ap-versus article:nth-child(2) .ap-wings:before{transform-origin:right}
 .ap-versus .ap-fighter{margin-bottom:14px}
-.ap-versus .ap-arena>b{z-index:2;pointer-events:none}
+.ap-versus .ap-arena>b{z-index:2;pointer-events:none;isolation:isolate}
+.ap-versus .ap-arena>b canvas{position:absolute;z-index:-1;left:50%;top:50%;width:2.667em;height:2.333em;max-width:none;translate:-50% -70.54%;filter:drop-shadow(0 0 .062em #ff4700c9)}
+.ap-versus .ap-arena>b span{
+ display:block;padding:0 .16em;margin:0 -.16em;
+ color:#ffedaf;background:linear-gradient(#fff 22%,#fff5b6 43%,#ffc449 67%,#ff6b0e 86%);
+ background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+ -webkit-text-stroke:.012em #fff4b7;text-shadow:none;
+ filter:drop-shadow(0 .034em #cc2c05) drop-shadow(0 .025em #480900) drop-shadow(0 0 .048em #ff5000)
+}
+@media(prefers-reduced-motion:reduce){.ap-versus .ap-arena>b canvas{display:none}}
 .ap-burst{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .ap-burst::before{content:'';position:absolute;inset:0;background:linear-gradient(103deg,transparent 47%,#ff7925aa 49.7%,#ffefce 50%,#ff8b18cc 50.3%,transparent 53%);animation:ap-blaze .47s .64s both}
 .ap-burst i{position:absolute;left:50%;top:55%;width:6vw;height:3px;opacity:0;background:linear-gradient(90deg,transparent,#ffab31,white);box-shadow:0 0 9px #ffa439;animation:ap-spark 1s .72s ease-out}

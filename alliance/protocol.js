@@ -34,8 +34,8 @@ window.Protocol=(()=>{
  function reveal(teams,rows,{practice=false,volume=55,done,exit='Enter Chamber'}={}){
    const box=modal('Alliance face-off','<main></main><footer class="ap-actions"><button data-repeat>Replay</button><button data-next>Next</button><button data-exit></button></footer>',true);
    const find=s=>box.querySelector(s);
-   let timer,fx,serial=0,frame=0,impact;
-   const stop=()=>{serial++;clearTimeout(timer);clearTimeout(impact);fx?.();if(councilVoiceEnabled)councilStopVoice()};
+   let timer,fx,serial=0,frame=0,impact,fire;
+   const stop=()=>{serial++;clearTimeout(timer);clearTimeout(impact);fire?.();fire=null;fx?.();if(councilVoiceEnabled)councilStopVoice()};
    box.onclose=()=>{stop();box.remove();councilRestoreMusic();done?.()};
    function go(i){
      stop();frame=i;
@@ -48,8 +48,9 @@ window.Protocol=(()=>{
      box.classList.toggle('ap-versus',last&&teams.length===2);
      find('main').innerHTML=`<small>${practice?'Rehearsal · ':''}Alliance Protocol &nbsp; // &nbsp; ${last?'Final transmission':'Challenger 0'+(i+1)}</small>
        ${last?'<h1>Galactic Deathmatch</h1>':''}
-       <div class="ap-arena n${cards.length}">${cards.map(team=>panel(team,rows)).join('')}${last&&cards.length===2?'<div class="ap-burst" aria-hidden="true">'+Array.from({length:36},(_,j)=>'<i style="--angle:'+j*10+'deg;--range:'+(12+j%7*4)+'vw"></i>').join('')+'</div><b>VS</b>':''}</div>
+       <div class="ap-arena n${cards.length}">${cards.map(team=>panel(team,rows)).join('')}${last&&cards.length===2?'<div class="ap-burst" aria-hidden="true">'+Array.from({length:36},(_,j)=>'<i style="--angle:'+j*10+'deg;--range:'+(12+j%7*4)+'vw"></i>').join('')+'</div><b><canvas aria-hidden="true"></canvas><span>VS</span></b>':''}</div>
        ${last?'<strong>FIGHT!</strong>':'<p>'+esc(line.slice(line.indexOf('. ',t.name.length)+2))+'</p>'}`;
+     if(last&&cards.length===2)fire=window.AllianceFire?.(find('.ap-arena>b canvas'));
      find('[data-next]').hidden=last;
      find('[data-exit]').textContent=last?exit:'Skip face-off';
      fx=CouncilSignal.play(last?'duel':i?'warp':'choir',volume,!!councilVoiceEnabled);
