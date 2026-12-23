@@ -166,6 +166,7 @@ window.CouncilChamber=(()=>{
       if(img){img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.remove()}
     });
     $('#cc-galaxy').onclick=()=>{stop();CouncilGalaxy.brief()};
+    window.PlayerTerminals?.attach();
     $('#copyRoster').onclick=copy;
     if(!trial)$('#copyLinkFinal').onclick=()=>copyText(draftUrl(),'Draft link copied');
     if(trial&&done)$('#cc-next-night').onclick=()=>{

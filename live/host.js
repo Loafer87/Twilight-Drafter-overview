@@ -280,6 +280,7 @@ window.LiveCouncil=(()=>{
       }
     }
     function clock(){
+      if(window.PlayerTerminals?.managing())return;
       if(ops&&(ops.showing()||document.querySelector('dialog.ap-box[open]')))return;
       const now=Date.now();
       if(!finale&&!closing)signal?.update(!!air||popup.open);

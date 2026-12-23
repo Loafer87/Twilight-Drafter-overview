@@ -16,7 +16,11 @@ window.PlayerTerminals=(()=>{
    }))};
    if(live){
      s.phase='live';
-     s.players=live.roster.map((p,i)=>({name:p.name,vp:live.vp[i],team:live.teams&&Alliance.teamAt(live.teams,i)?.name,faction:card(factions.find(f=>f.name===p.faction))}));
+     // Live scores and team indexes are in final pick order. Phone seats never move.
+     s.order=h.order;
+     live.roster.forEach((p,i)=>{
+       s.players[h.order[i]]={name:p.name,vp:live.vp[i],team:live.teams&&Alliance.teamAt(live.teams,i)?.name,faction:card(factions.find(f=>f.name===p.faction))};
+     });
      if(live.form)s.link=live.form+'#'+live.room;
    }else if(ready){
      s.order=state.assignments.map(x=>x.playerIdx);
@@ -73,7 +77,7 @@ window.PlayerTerminals=(()=>{
  function save(){
    if(!room)return;
    const {parent,token,code,form,names,teams,practice,started,session}=room;
-   try{sessionStorage.setItem(cacheKey,JSON.stringify({parent,token,code,form,names,teams,practice,started,session,live:live?.room}))}catch{}
+   try{sessionStorage.setItem(cacheKey,JSON.stringify({parent,token,code,form,names,teams,practice,started,session,order:room.order,live:live?.room}))}catch{}
  }
  function stop(close=true){
    const old=room;if(!old)return;
@@ -96,7 +100,7 @@ window.PlayerTerminals=(()=>{
        (c.approved?'<span>Paired</span>':'<strong>'+esc(c.pin)+'</strong><button data-choice="approve" data-i="'+i+'" data-request="'+esc(c.request)+'">Approve</button>')+
        '<button data-choice="release" data-i="'+i+'" data-request="'+esc(c.request)+'">'+(c.approved?'Release':'Decline')+'</button>':'<small>Unclaimed</small>')+'</div>';
    }).join('');
-   if(h.html!==html){h.html=html;$('#pt-seats').innerHTML=html}
+   if(h.html!==html||!$('#pt-seats').childElementCount){h.html=html;$('#pt-seats').innerHTML=html}
  }
  function manage(){
    if(!room)return;
@@ -107,7 +111,7 @@ window.PlayerTerminals=(()=>{
  }
  function attach(){
    if(!room)return;
-   const head=$('.gx-table header>div');
+   const head=$('.gx-table header>div')||$('#cc-galaxy')?.parentElement;
    if(head&&!$('#pt-manage')){
      const b=document.createElement('button');b.id='pt-manage';b.onclick=manage;head.prepend(b);draw(room)
    }
@@ -175,10 +179,11 @@ window.PlayerTerminals=(()=>{
      try{
        const h=JSON.parse(sessionStorage.getItem(cacheKey));
        if(!h||!h.started||!(g?h.live===g.room:!h.live&&h.session&&h.session===state.councilSessionId))return;
-       room=h;prepare(h);heartbeat(h)
+       room=h;prepare(h);if(g)live=g;heartbeat(h)
      }catch{return}
    }
    if(!g)return;
+   room.order??=state.picks.map(p=>p.playerIdx);
    live=g;save();const b=document.createElement('button');
    b.id='pt-live';b.onclick=manage;$('#lc-pair').before(b);draw(room);
  }
@@ -200,5 +205,5 @@ window.PlayerTerminals=(()=>{
  $('#pt-stop').onclick=()=>{if(confirm('Disconnect all player phones? The TV will continue.'))stop()};
  $('#pt-back').onclick=()=>panel.close();
  panel.onclose=()=>{if(room&&!room.started)stop()};
- return {stop,attach,follow,enabled:()=>!!room,rule:(seat,el,button,text)=>{if(room)ruling={seat,el,button,text}}};
+ return {stop,attach,follow,managing:()=>panel.open,enabled:()=>!!room,rule:(seat,el,button,text)=>{if(room)ruling={seat,el,button,text}}};
 })();
