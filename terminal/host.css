@@ -1,0 +1,28 @@
+#pt-lobby{margin:auto;width:min(920px,94vw);max-height:94dvh;box-sizing:border-box;background:radial-gradient(110% 110% at 0 0,#0c2a3c,#090f20 58%,#060914);border:1px solid #6cbdca70;border-radius:12px;box-shadow:0 30px 115px #000b;color:#f9ebcd;padding:clamp(15px,2vw,32px);font-size:clamp(16px,1.25vw,20px);line-height:1.3}
+#pt-lobby::backdrop{background:#020612dc;backdrop-filter:blur(8px)}
+#pt-lobby header,#pt-lobby footer,#pt-seats>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#pt-lobby header{justify-content:space-between;border-bottom:1px solid #aedff626;padding-bottom:14px}
+#pt-lobby footer{border-top:1px solid #aedff626;padding-top:16px}
+#pt-lobby h2{font-size:clamp(30px,3.2vw,55px);margin:4px 0 0;line-height:1.12}
+#pt-lobby header small,#pt-status,#pt-seats span,#pt-open{color:#7becf2}
+#pt-lobby header small{font-weight:700;font-size:.7em;letter-spacing:.21em;text-transform:uppercase}
+#pt-lobby button,#pt-manage,#pt-live{background:#111a30;color:#fff1d5;border:1px solid #f4da9855;border-radius:5px;font:inherit;font-weight:650;cursor:pointer;padding:.48em .84em}
+#pt-lobby button:hover,#pt-manage:hover{border-color:#fff4d9}
+#pt-lobby [hidden]{display:none}
+#pt-lobby #pt-start,#pt-lobby [data-choice=approve]{background:linear-gradient(105deg,#fff0bd,#e2b663);color:#121420}
+#pt-lobby #pt-stop{color:#ffa99b}
+#pt-lobby footer span,#pt-seats small{color:#bbc8da;margin-right:auto;font-size:.88em}
+#pt-lobby .pt-body{display:grid;grid-template-columns:minmax(235px,36%) 1fr;gap:4%;margin:23px 0}
+#pt-lobby section:first-child{text-align:center}
+#pt-qr{padding:6px;background:white;border-radius:7px;margin:auto;max-width:320px}
+#pt-qr svg{width:100%;height:auto;display:block}
+#pt-open{display:block;margin:12px auto;font-size:.9em}
+#pt-lobby p{margin:0 0 14px}
+#pt-status{font-size:.89em}
+#pt-seats>div{padding:8px 10px;border-left:2px solid #7becf255;background:#93cdff0a;margin:5px 0;min-height:44px}
+#pt-seats strong{letter-spacing:.18em}
+#pt-seats b{flex:1;min-width:5em;overflow-wrap:anywhere}
+#pt-seats small{margin:0}
+#pt-seats button{font-size:.89em;padding:.4em .65em}
+#pt-launch,#pt-manage{color:#8df8f6;border-color:#63e4ef80}
+@media(max-width:720px){#pt-lobby .pt-body{display:block}#pt-lobby section:first-child{margin-bottom:20px}#pt-qr{max-width:220px}#pt-lobby header small{letter-spacing:.12em}}

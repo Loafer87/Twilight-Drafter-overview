@@ -121,7 +121,7 @@ window.AllianceSetup=(()=>{
  });
  window.addEventListener('pagehide',()=>{if(enabled)saveForm()});
  function checkpoint(locked=false){
-   if(!state.alliance||state.rehearsing||!state.councilSessionId)return;
+   if((!state.alliance&&!window.PlayerTerminals?.enabled())||state.rehearsing||!state.councilSessionId)return;
    const data={};
    for(const k of ['players','perPlayer','names','seed','speakerOrder','assignments','current','factionDeck','picks','safetyNet','councilSessionId','alliance'])data[k]=state[k];
    if(locked)data.current=state.picks.length;
@@ -138,16 +138,17 @@ window.AllianceSetup=(()=>{
        updateCounts();
      }
      const saved=JSON.parse(sessionStorage.getItem(key));
-     if(saved&&!A.error(saved.alliance?.teams,saved.players)&&councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
+     if(saved&&(!saved.alliance||!A.error(saved.alliance.teams,saved.players))&&councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
        const btn=$('#ap-resume');btn.hidden=false;
+       if(!saved.alliance)btn.textContent='Resume phone draft ›';
        btn.onclick=()=>{
          const {mulligan,exp,...draft}=saved;
          if(!councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
            clear();toast('This game has already ended or moved. Check the Archives.');return;
          }
          Object.assign(state,draft,{exp:new Set(exp),phase:'pick',selected:null});
-         enabled=true;teams=state.alliance.teams;portraits=state.alliance.portraits;
-         setSeed(state.seed);CouncilPersonality.start();CouncilMulligan.restore(mulligan);
+         enabled=!!state.alliance;if(enabled){teams=state.alliance.teams;portraits=state.alliance.portraits}
+         setSeed(state.seed);CouncilPersonality.start();CouncilMulligan.restore(mulligan);window.PlayerTerminals?.follow();
          $('#setupScreen').hidden=true;$('#stageScreen').hidden=false;document.body.classList.add('drafting');
          if(state.current>=state.players)CouncilChamber.show(CouncilChamber.plan());else renderPick();
        };

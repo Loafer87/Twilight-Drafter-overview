@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#060916">
+<title>Player Terminal · Galactic Council</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;color:#fff1d7;background:radial-gradient(ellipse at 85% -10%,#243456,transparent 56%),radial-gradient(circle at 5% 45%,#1d1532,transparent 60%),#040714;background-attachment:fixed;font:600 18px/1.25 Rajdhani,sans-serif;overflow-wrap:anywhere}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(#b2daff50 .65px,transparent 1px) 0 0/71px 93px,radial-gradient(#ffe4b834 .7px,transparent 1px) 24px 26px/97px 65px;z-index:-1}
+body>div{max-width:580px;margin:auto;padding:18px 16px calc(36px + env(safe-area-inset-bottom))}
+header,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding:4px 0 15px;border-bottom:1px solid #c3cce22e}
+small,header{font-size:13px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;color:#e6c583}
+#status{color:#94f0df;letter-spacing:.04em}h1,h2,h3{font:700 29px/1.1 Cinzel,serif;margin:8px 0}h2{font-size:23px}h3{font-size:19px}
+p{color:#d2d9f0;margin:8px 0 14px}main{padding-top:17px}button,a{display:block;width:100%;font:700 18px/1.2 Rajdhani,sans-serif;min-height:48px;border:1px solid #e3c99359;border-radius:5px;background:#11192e;color:#fff1d7;padding:12px 14px;text-align:center;text-decoration:none;margin:9px 0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.52;cursor:default}.primary{background:linear-gradient(110deg,#ffe4a0,#ddac58);color:#221708}.danger{color:#ffad9f;border-color:#de645275}.muted,summary{color:#a8c7ee}summary{cursor:pointer;padding:10px 0}
+.card{border:1px solid #a7caff38;background:#0b1122;border-radius:8px;overflow:hidden;margin:14px 0;border-top:2px solid var(--ink)}
+.art{display:flex;align-items:end;padding:15px;position:relative;isolation:isolate;min-height:125px;background:linear-gradient(145deg,#223252,#090c19)}
+.art img,.art:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}.art:after{content:"";background:linear-gradient(#050a1410 0%,#05071160 35%,#070e1def)}
+.art small{color:var(--ink);text-shadow:0 1px 3px #020817}.art h2{margin-bottom:0}.detail{padding:6px 14px}.detail p{margin:5px 0}
+#notice{color:#ffd18d;margin-top:10px}.pin{font:700 52px Rajdhani,sans-serif;letter-spacing:.16em;color:#8bf0dc}
+.line{border-bottom:1px solid #adceff30;padding:11px 0}.line strong{color:#93efde;white-space:nowrap}
+#prompt{width:min(93vw,440px);padding:20px;background:#0a1125;color:inherit;border:1px solid #f3cc7e85;border-radius:8px}
+#prompt::backdrop{background:#040615de}#time{font-variant-numeric:tabular-nums;color:#8ef2db}
+</style></head><body><div>
+<header>✦ Player terminal <span id="status">Connecting</span></header>
+<aside role="status" id="notice"></aside>
+<main><h1>Join the draft</h1><p>Scan the player QR on the TV to claim a seat.</p></main>
+<button id="leave" hidden>Release my seat</button>
+</div><dialog id="prompt"><small>Council authorization</small><h2></h2><p></p><button class="primary">Confirm</button><button>Cancel</button></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),main=$('main'),promptBox=$('#prompt'),leave=$('#leave');
+const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const code=location.hash.slice(1),storage='council-seat-'+code,endpoint='https://dwngxrdmpbknjzzphkjd.supabase.co/functions/v1/council-terminals-v1';
+let token=random(32),state,view='',closed=false,timer,busy=false,pending=null,version=0,deadline=0,noticeTimer;
+try{if(/^[a-f0-9]{32}$/.test(code)){token=sessionStorage.getItem(storage)||token;sessionStorage.setItem(storage,token)}}catch{}
+function note(msg){clearTimeout(noticeTimer);$('#notice').textContent=msg;noticeTimer=setTimeout(()=>$('#notice').textContent='',6500)}
+function safe(url,host){try{const u=new URL(url);if(u.protocol==='https:'&&host.test(u.hostname))return esc(u.href)}catch{}return ''}
+function button(label,op,id=''){return '<button class="'+(op==='mulligan'?'danger':'primary')+'" data-op="'+op+'" data-id="'+esc(id)+'">'+esc(label)+'</button>'}
+function card(f,pick=false){
+ const img=safe(f.pic,/^res\.cloudinary\.com$/),ref=safe(f.art,/^raw\.githubusercontent\.com$/);
+ return '<article class="card" style="--ink:'+(/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#efd696')+'"><div class="art">'+
+ (img?'<img alt="" src="'+img+'">':'')+'<div><small>'+esc(f.tag)+'</small><h2>'+esc(f.name)+'</h2></div></div><div class="detail"><p>'+esc(f.blurb)+'</p>'+
+ (f.cmd||ref?'<details><summary>Faction intelligence</summary>'+(f.cmd?'<b>'+esc(f.cmd[0])+'</b><p>'+esc(f.cmd[1])+'</p><small>Council advice</small><p>'+esc(f.cmd.slice(2).join(' · '))+'</p>':'')+
+ (ref?'<a rel="noreferrer" target="_blank" href="'+ref+'">Open faction sheet ↗</a>':'')+'</details>':'')+
+ (pick?button('Lock in '+f.name,'lock',f.id)+(state.screen.actions.includes('mulligan')&&state.screen.classic?button(state.screen.appeal,'mulligan',f.id):''):'')+'</div></article>';
+}
+function show(data){
+ const s=data.screen,seat=data.seat,me=s?.players?.[seat],active=me&&s.active===seat;
+ if(promptBox.open&&(promptBox.dataset.turn!==s?.turn||!active))promptBox.close();
+ if(s?.left!=null)deadline=Date.now()+s.left*1000;else deadline=0;
+ const key=JSON.stringify([data.names,data.taken,data.pin,seat,s&&{...s,left:undefined}]);
+ if(view===key)return;
+ const turn=state?.screen?.turn;view=key;state=data;
+ leave.hidden=seat==null;
+ if(data.names){
+   main.innerHTML='<small>Delegation check-in</small><h1>Claim your seat</h1><p>Choose your name, then match the code with the host.</p>'+
+    data.names.map((n,i)=>'<button data-seat="'+i+'" '+(data.taken.includes(String(i))?'disabled':'')+'>'+esc(n)+(data.taken.includes(String(i))?' · Claimed':'')+'</button>').join('');return
+ }
+ if(data.pin){
+   main.innerHTML='<small>Waiting for host approval</small><h1>'+esc(data.name)+'</h1><div class="pin">'+esc(data.pin)+'</div><p>Ask the host to match this code on the TV.</p>';return
+ }
+ if(!me){main.innerHTML='<h2>Waiting for the TV</h2>';return}
+ const title='<small>'+esc(me.name)+(me.team?' · '+esc(me.team):'')+(s.practice?' · Rehearsal':'')+'</small>';
+ let body='';
+ if(s.phase==='lobby')body='<h1>Seat confirmed</h1><p>Watch the TV for the Speaker order. Keep this tab open.</p>';
+ else if(s.phase==='pick'&&active){
+   body='<h1>Your turn</h1><div class="line"><span>'+s.hand.length+' faction choices</span><strong id="time"></strong></div>'+
+     (s.actions.includes('mulligan')&&!s.classic?button(s.appeal,'mulligan',s.hand[0].id):'')+s.hand.map(f=>card(f,true)).join('');
+ }else if(s.phase==='reveal'&&active){
+   body='<h1>'+esc(me.faction?.name)+'</h1><p>The Council has the floor. Watch the TV for your reveal.</p>'+
+    (s.actions.includes('next')?button(s.next,'next'):'')+(s.actions.includes('mulligan')?button(s.appeal,'mulligan',s.hand[0].id):'');
+ }else if(s.phase==='ruling'&&active){
+   body='<h1>Council ruling</h1><p>'+esc(s.ruling)+'</p>'+(s.actions.includes('accept')?button('Acknowledge ruling','accept'):'');
+ }else if(s.phase==='live'||s.phase==='chamber'){
+   const link=safe(s.link,/^twilight-drafter-overview-[a-z0-9-]+\.vercel\.app$/);
+   body='<h1>'+(s.phase==='live'?'Live Council':'Draft complete')+'</h1>'+(link?'<a class="primary" href="'+link+'" target="_blank" rel="noreferrer">Report incident / vote ↗</a>':'<p>Waiting for live reporting to open.</p>');
+ }else body='<h1>'+esc(s.players[s.active]?.name||'The Council')+'</h1><p>'+({pick:'Choosing a faction. Watch the TV.',reveal:'Faction reveal in progress.',ruling:'The Council is issuing a ruling.'}[s.phase]||'Watch the main display.')+'</p>';
+ const order=s.order||s.players.map((_,i)=>i);
+ body+='<small>'+(s.phase==='live'?'Standings':'Delegations')+'</small>'+order.map(i=>{
+   const p=s.players[i];return '<div class="line"><div>'+esc(p.name)+(i===seat?' · You':'')+'<br><span class="muted">'+esc(p.team||p.faction?.name||'Awaiting call')+'</span></div><strong>'+(p.vp!=null?p.vp+' VP':i===s.active?'On air':p.faction?'Locked':'')+'</strong></div>'
+ }).join('');
+ if(me.faction)body+='<h3>Your faction</h3>'+card(me.faction);
+ if(me.team)for(const ally of s.players)if(ally!==me&&ally.team===me.team&&ally.faction)body+='<h3>Alliance partner · '+esc(ally.name)+'</h3>'+card(ally.faction);
+ main.innerHTML=title+body;if(turn!==s.turn)scrollTo(0,0);clock();
+}
+function clock(){
+ const el=$('#time');if(!el)return;
+ const n=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+ el.textContent=deadline?Math.floor(n/60)+':'+String(n%60).padStart(2,'0')+' left':'Practice';
+}
+setInterval(clock,500);
+function ask(title,detail,label,command){
+ promptBox.dataset.turn=state.screen.turn;promptBox.querySelector('h2').textContent=title;promptBox.querySelector('p').textContent=detail;
+ const yes=promptBox.querySelector('button');yes.textContent=label;
+ yes.onclick=()=>{promptBox.close();send(command)};
+ promptBox.querySelector('button:last-child').onclick=()=>promptBox.close();promptBox.showModal();
+}
+function send(command){if(!busy&&!pending&&!closed)sync(command)}
+main.onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.seat!=null)return send({op:'claim',seat:+b.dataset.seat,id:random(16),pin:String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0')});
+ const s=state.screen,action=b.dataset.op,faction=b.dataset.id,command={op:'send',action,faction,turn:s.turn,id:random(16)};
+ if(!s.actions.includes(action)||s.active!==state.seat)return;
+ if(action==='lock')ask('Lock in '+s.hand.find(f=>f.id===faction).name+'?','The entire table will see your reveal.','Lock in faction',command);
+ else if(action==='mulligan')ask(s.appeal+'?',s.warning,'Proceed',command);
+ else send(command);
+};
+leave.onclick=()=>{if(confirm('Release this seat? Another phone can claim it with host approval.'))send({op:'leave'})};
+function end(){
+ closed=true;clearTimeout(timer);if(promptBox.open)promptBox.close();leave.hidden=true;
+ main.innerHTML='<h1>Channel closed</h1><p>Scan a new player QR on the TV to rejoin.</p>';$('#status').textContent='Offline';
+ try{sessionStorage.removeItem(storage)}catch{}
+}
+async function sync(command){
+ if(closed)return;
+ clearTimeout(timer);const v=++version;let delay=1800;
+ if(command){busy=true;$('#status').textContent='Sending…';if(command.op==='send')pending={id:command.id,at:Date.now()}}
+ main.inert=leave.disabled=busy||!!pending;
+ try{
+  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,token,...(command||{op:'read'})}),signal:AbortSignal.timeout(8000)});
+  if(v!==version)return;const d=await r.json();if(v!==version)return;
+  if(d.error==='closed')return end();
+  if(d.error==='offline')throw Error();
+  if(d.error){pending=null;note(d.error==='taken'?'Seat already claimed. Ask the host to release it.':'The table changed. Check the current turn.');delay=250;return}
+  if(d.left){view='';delay=50;return}
+  if(pending&&(d.ack?.id===pending.id||Date.now()-pending.at>11500)){
+    note(d.ack?.id===pending.id?(d.ack.ok?'Accepted by the TV.':'Turn changed. Check the TV.'):'Check the TV before trying again.');pending=null;
+  }
+  show(d);delay=pending?650:d.screen?.phase==='live'?5500:d.screen?.active===d.seat?1100:2000;
+  $('#status').textContent=pending?'Awaiting TV':d.screen?'Connected':d.pin?'Pairing':'Online';
+ }catch{if(v===version){$('#status').textContent='Reconnecting';delay=3000}}
+ finally{if(v===version&&!closed){
+   busy=false;main.inert=leave.disabled=!!pending;
+   if(!document.hidden)timer=setTimeout(()=>sync(),delay);
+ }}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!closed&&/^[a-f0-9]{32}$/.test(code))sync()});
+if(/^[a-f0-9]{32}$/.test(code))sync();else $('#status').textContent='Scan QR';
+</script></body></html>

@@ -361,3 +361,20 @@ test('alliance archive writer is idempotent and leaves solo wins, Banana and pri
  assert.throws(()=>run('Protocol.save(s8,s8)'),/changed/);
 });
 
+
+test('a confirmed phone Mulligan follows the original delegate after demotion and late taps are inert',async()=>{
+  const {run,node,click}=await seating(true,true);
+  run('let ruled;window.PlayerTerminals={enabled:()=>true,attach(){},rule:seat=>{ruled=seat}}');
+  const owner=run('state.assignments[0].playerIdx');
+  run('selectFaction(state.assignments[0].options[0].name)');
+  const appeal=node('#undoBtn').fromTerminal;
+  appeal();
+  assert.equal(run('ruled'),owner);
+  assert.equal(run('state.assignments[1].playerIdx'),owner);
+  assert.equal(run('state.assignments[1].options.length'),2);
+  click('button');
+  appeal();
+  assert.equal(run('CouncilMulligan.snapshot().used.join()'),String(owner));
+  assert.notEqual(run('state.assignments[0].playerIdx'),owner);
+  assert.equal(run('state.picks.length'),0);
+});

@@ -218,6 +218,7 @@
       get('#mulliganRulingText').textContent=copy.body;
       get('#mulliganRulingConsequences').innerHTML=copy.bits.map(x=>'<div>'+councilUiEsc(x)+'</div>').join('');
       button.disabled=false;button.focus({preventScroll:true});
+      if(!practice)window.PlayerTerminals?.rule(target.playerIdx,el,button,copy.body+' '+copy.bits.join(' '));
       if(councilVoiceEnabled)voiceTimer=setTimeout(()=>councilSpeak(copy.speech,'pick',null,null,null,null,'',mood),100);
     }
     if(delay)rulingTimer=setTimeout(reveal,delay);else reveal();
@@ -250,7 +251,7 @@
     return el;
   }
   function assassinateSecondMulligan(target,a){
-    const p=a.tribunal;
+    const p=a.tribunal??={rejected:[],details:[]};
     const rejected=[...new Set([...p.rejected,...a.options.map(f=>f.name)])];
     Object.assign(p,{second:true,forced:true,size:1,rejected});
     Tribunal.release(a,p,'second');
@@ -262,6 +263,7 @@
     el.querySelector('#mulliganAssassinationText').textContent=body;
     el.querySelector('#mulliganAssassinationKill').textContent='Achievement unlocked · Died on This Hill';
     el.classList.add('open');el.querySelector('button').focus({preventScroll:true});
+    window.PlayerTerminals?.rule(target.playerIdx,el,el.querySelector('button'),body);
     if(councilVoiceEnabled)voiceTimer=setTimeout(()=>councilSpeak('Second Mulligan detected. Assassin dispatched. '+body+' Achievement unlocked. Died on This Hill.','pick',null,null,null,null,'','unstable'),150);
   }
   // The button belongs to one specific turn. A stale click can never reach
@@ -280,7 +282,9 @@
     }
     button.title=owner+' · '+mulliganRules.mode;
     button.setAttribute('aria-label',(second?'Second appeal for ':'Collins Mulligan for ')+owner);
-    button.onclick=()=>{
+    button.onclick=()=>request(false);
+    button.fromTerminal=()=>request(true);
+    function request(confirmed){
       const whole=mulliganRules.mode!=='classic'&&!locked&&!state.selected;
       const f=locked?.faction||a.options.find(f=>f.name===state.selected)||(whole?a.options[0]:null);
       const valid=()=>second===mulliganUsedByPlayer.has(key)&&!a.tribunal?.forced&&state.phase==='pick'&&state.current===position&&state.assignments[position]===a&&
@@ -312,7 +316,7 @@
         $('#stageScreen').inert=true;
         showMulliganRuling(target,mulliganPenaltyByPlayer.get(key));
       };
-      if(locked&&!second&&mulliganRules.mode==='classic'){perform();return}
+      if(confirmed||locked&&!second&&mulliganRules.mode==='classic'){perform();return}
       // Changing the highlighted card is free. Confirm before spending a
       // house-rule appeal on a provisional selection.
       const box=document.createElement('dialog');

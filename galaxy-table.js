@@ -92,7 +92,7 @@ window.GalaxyTable=(()=>{
     if(window.AllianceSetup&&!AllianceSetup.lock())return;
     saved={...state};
     const players=Math.max(2,Math.min(8,state.players));
-    const names=Array.from({length:players},(_,i)=>state.alliance?playerName(i):state.names[i]||['Joshua','Chris','Shane','Ashley','Kevin','Spencer','J.D.','Guest'][i]);
+    const names=Array.from({length:players},(_,i)=>(state.alliance||window.PlayerTerminals?.enabled())?playerName(i):state.names[i]||['Joshua','Chris','Shane','Ashley','Kevin','Spencer','J.D.','Guest'][i]);
     const front=['base-0','base-3','pok-6','te-3','base-6','pok-3','base-15','te-2','pok-0'];
     const pool=front.map(id=>factions.find(f=>f.id===id)).concat(factions.filter(f=>f.exp!=='ds'&&!front.includes(f.id)));
     const order=names.map((_,i)=>i);
@@ -114,6 +114,7 @@ window.GalaxyTable=(()=>{
   }
   function exit(){
     if(!saved)return;
+    window.PlayerTerminals?.stop();
     CouncilMulligan.clear();redraw=null;
     for(const key of Object.keys(state))if(!(key in saved))delete state[key];
     Object.assign(state,saved);saved=null;councilObserverReset();

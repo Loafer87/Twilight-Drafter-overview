@@ -40,6 +40,7 @@
 <link rel="stylesheet" href="home/council.css">
 <link rel="preload" as="image" href="home/capital.webp">
 <link rel="stylesheet" href="alliance/style.css?v=8.1">
+<link rel="stylesheet" href="terminal/host.css">
 </head>
 <body>
 <canvas id="space"></canvas><div class="aurora"></div>
@@ -58,6 +59,7 @@
           <p>Choose your civilization. Claim your destiny. Blame the Speaker.</p>
           <div class="hm-actions">
             <button id="launchBtn" class="hm-gold">Convene the Council <i data-symbol="arrow"></i></button>
+            <button type="button" id="pt-launch">Phone draft</button>
             <button id="hm-rehearse" data-open="homeRehearsals"><i data-symbol="play"></i> Rehearsals</button>
             <button type="button" id="lc-resume" hidden>Resume Live Council</button>
           </div>
@@ -108,6 +110,19 @@
   </main>
   <div class="footer">Fan-made draft utility • All hail the speaker • No warranty against Saar</div>
 </div>
+<dialog id="pt-lobby" aria-labelledby="pt-title">
+  <header><div><small>Player terminals &nbsp; // &nbsp; Council network</small><h2 id="pt-title">Join the draft</h2></div><button id="pt-back">Cancel</button></header>
+  <div class="pt-body">
+    <section><div id="pt-qr"></div>
+      <a id="pt-open" target="_blank" rel="noopener noreferrer">Open player terminal ↗</a>
+      <button id="pt-copy">Copy player link</button>
+    </section>
+    <section><p>Scan once and choose your seat. The TV shows every faction choice. Only the active player can pick by phone.</p>
+      <p id="pt-status" role="status"></p><div id="pt-seats"></div>
+    </section>
+  </div>
+  <footer><span>Unpaired players can use the TV.</span><button id="pt-stop" hidden>Disconnect phones</button><button id="pt-practice">Rehearse phone draft</button><button id="pt-start">Start phone draft ›</button></footer>
+</dialog>
 <dialog class="hm-dialog" id="homeRehearsals" aria-labelledby="hm-demo-title">
  <button class="hm-x" aria-label="Close rehearsals" autofocus>×</button>
  <small>Simulation suite</small><h2 id="hm-demo-title">Rehearsals</h2>
@@ -198,5 +213,6 @@
 <script src="alliance/intel.js"></script>
 <script src="alliance/protocol.js"></script>
 <script src="alliance/setup.js"></script>
+<script src="terminal/host.js"></script>
 </body>
 </html>

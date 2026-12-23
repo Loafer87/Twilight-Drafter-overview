@@ -68,6 +68,7 @@ function renderPick(){
   $('#confirmBtn').onclick=confirmSelection;
   $('#archiveBtn').onclick=()=>switchView('guide');
   window.CouncilMulligan?.bind($('#undoBtn'),a);
+  window.PlayerTerminals?.attach();
 }
 function selectFaction(name){const a=state.assignments[state.current];if(!a||!a.options.some(x=>x.name===name))return;state.selected=name;$$('#stageScreen .faction-card').forEach(card=>{const selected=card.dataset.faction===name;card.classList.toggle('selected',selected);card.setAttribute('aria-pressed',selected?'true':'false');card.setAttribute('aria-label',`${card.dataset.faction||'Faction'}${selected?' selected — activate again for full reference':' — activate to select and inspect'}`)});const btn=$('#confirmBtn');if(btn)btn.disabled=false;
   const appeal=$('#undoBtn');if(appeal){appeal.disabled=false;appeal.hidden=false}
@@ -88,7 +89,7 @@ function confirmSelection(){
     a.chosen=f;
     state.picks.push({playerIdx:a.playerIdx,pos:a.pos,speaker:Boolean(a.speaker),faction:f,memoryId,deckBeforeConfirm});
     recycleRejectedOptions(a,f,state.picks.length);state.selected=null;
-    if(state.alliance)window.AllianceSetup?.checkpoint(true);
+    if(state.alliance||window.PlayerTerminals?.enabled())window.AllianceSetup?.checkpoint(true);
     const isFinal=state.current>=state.players-1;
     // Prepare the closing speech while the last faction appears. Only file
     // the predictions once the final player's appeal window has closed.
@@ -118,11 +119,11 @@ function confirmSelection(){
       if(state.phase==='verdict')showCouncilVerdict(finalResult,verdict.ctx,advance);
     });
   }
-  if(trial||window.CouncilGalaxy?.enabled())lock(true);
+  if(trial||window.PlayerTerminals?.enabled()||window.CouncilGalaxy?.enabled())lock(true);
   else showCeremony(playerName(a.playerIdx),f,()=>lock(false));
 }
 function showCeremony(player,f,done){const c=$('#ceremony'),btn=$('#ceremonyContinue'),sig=$('#ceremonySigil'),isFinal=state.current===state.players-1;$('#ceremonyPlayer').textContent=player;$('#ceremonyName').textContent=f.name;$('#ceremonyPrelude').textContent='The choice is sealed';btn.textContent=isFinal?'Submit to Council Intelligence →':'Continue to Council Intelligence →';btn.disabled=true;c.classList.remove('settled','ready','leaving');sig.style.setProperty('--accent',f.color);sig.innerHTML=f.art?`<img src="${f.art}" alt="" onerror="this.outerHTML='<span>${initials(f.name)}</span>'">`:`<span>${initials(f.name)}</span>`;c.classList.add('open');playFactionStinger();requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.add('settled')));const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const armDelay=reduced?250:2200;const armTimer=setTimeout(()=>{btn.disabled=false;c.classList.add('ready');btn.focus({preventScroll:true})},armDelay);const finish=()=>{if(btn.disabled)return;clearTimeout(armTimer);btn.disabled=true;c.classList.add('leaving');setTimeout(()=>{c.classList.remove('open','settled','ready','leaving');done()},reduced?20:820)};btn.onclick=finish}
 function rosterHtml(){return state.picks.map(p=>{const f=p.faction,isSpeaker=Boolean(p.speaker);return `<div class="roster-card" style="--accent:${f.color}"><div class="roster-sigil">${f.art?`<img src="${f.art}" alt="" onerror="this.outerHTML='${initials(f.name)}'">`:initials(f.name)}</div><div><div class="roster-player">${isSpeaker?'✦ ':''}${playerName(p.playerIdx)}${isSpeaker?'<span class="crown">SPEAKER</span>':''}</div><div class="roster-faction">${f.name}</div><div class="roster-meta">Pick ${p.pos+1} • ${E[f.exp].short} • ${f.tag}</div></div></div>`}).join('')}
 function renderFinal(){state.phase='final';$('#stageScreen').innerHTML=`<div class="stage-head"><div class="stage-kicker">The Galaxy Has Witnessed</div><div class="stage-title">The Council Chamber</div><div class="stage-sub">Factions locked. Speaker crowned. Grudges may now begin.</div></div><div class="roster">${rosterHtml()}</div><div class="stage-actions"><button class="btn blue" id="copyRoster">⧉ Copy Roster</button><button class="btn blue" id="copyLinkFinal">⧉ Copy Draft Link</button><button class="btn primary" id="newDraft">New Draft</button></div>`;$('#copyRoster').onclick=()=>copyText(rosterText(),'Council roster copied');$('#copyLinkFinal').onclick=()=>copyText(draftUrl(),'Draft link copied');$('#newDraft').onclick=()=>{setSeed(newSeed());resetSetup()};playCouncilStinger()}
 function rosterText(){return ['TI4 GALACTIC COUNCIL',`Seed: ${state.seed}`,'',...state.picks.map(p=>`${p.pos+1}. ${playerName(p.playerIdx)} — ${p.faction.name}${p.speaker?' (SPEAKER)':''}`)].join('\n')}
-function resetSetup(){clearTimeout(renderSpeakerReveal.t);state.openingIntel=null;state.factionDeck=[];state.phase='setup';document.body.classList.remove('drafting');$('#setupScreen').hidden=false;$('#stageScreen').hidden=true;$('#stageScreen').innerHTML='';renderExpansions();updateCounts()}
+function resetSetup(){window.PlayerTerminals?.stop();clearTimeout(renderSpeakerReveal.t);state.openingIntel=null;state.factionDeck=[];state.phase='setup';document.body.classList.remove('drafting');$('#setupScreen').hidden=false;$('#stageScreen').hidden=true;$('#stageScreen').innerHTML='';renderExpansions();updateCounts()}

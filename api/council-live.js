@@ -82,6 +82,9 @@ module.exports=async(req,res)=>{
   }
   if(b.op==='write'||b.op==='honour')return write(b,res);
   if(!['create','read','close'].includes(b.op))return res.status(400).json({error:'invalid'});
+  const terminal=b.op==='create'&&b.terminal===true;
+  if(terminal&&!process.env.COUNCIL_TERMINAL_FORM)return res.status(503).json({error:'setup'});
+  if(terminal)delete b.terminal;
   const headers={'Content-Type':'application/json'};
   if(b.op==='create'){
     if(!process.env.LIVE_COUNCIL_CREATE||!process.env.LIVE_COUNCIL_FORM)return res.status(503).json({error:'setup'});
@@ -90,7 +93,10 @@ module.exports=async(req,res)=>{
   try{
     const upstream=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(b),redirect:'error',signal:AbortSignal.timeout(10000)});
     const data=await upstream.json();
-    if(b.op==='create'&&upstream.ok)data.form=process.env.LIVE_COUNCIL_FORM;
+    if(b.op==='create'&&upstream.ok){
+      if(terminal)data.terminal=process.env.COUNCIL_TERMINAL_FORM;
+      else data.form=process.env.LIVE_COUNCIL_FORM;
+    }
     return res.status(upstream.status).json(data);
   }catch{return res.status(503).json({error:'offline'})}
 };

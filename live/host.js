@@ -25,6 +25,7 @@ window.LiveCouncil=(()=>{
     CouncilChamber.stop();
     const roster=data.rows.map(r=>({...data.teams&&{photo:r.photo,profileId:r.id},name:r.name,faction:r.f.name,speaker:!!r.speaker}));
     const past=data.trial?null:councilCurrentSession()?.live;
+    if(!data.teams&&!data.trial&&window.PlayerTerminals?.enabled())AllianceSetup.clear();
     if(data.teams&&!data.trial){
       data.teams.forEach((t,i)=>{const current=councilCurrentSession()?.teams?.[i];if(current)Object.assign(t,current)});
       AllianceSetup.clear();
@@ -358,6 +359,7 @@ window.LiveCouncil=(()=>{
       exit();
     }
     function exit(){
+      window.PlayerTerminals?.stop();
       signal?.close();
       remote?.stop();
       closing=true;clearInterval(timer);clearTimeout(pollTimer);stopAir();archive(g);
@@ -447,7 +449,7 @@ window.LiveCouncil=(()=>{
       }
     });
     nextAside=Date.now()+g.asides*60000;
-    dialog.showModal();scores();controls();persist();if(g.form)connectLink();
+    dialog.showModal();scores();controls();persist();window.PlayerTerminals?.follow(g);if(g.form)connectLink();
     if(g.finish)conclude();
     clock();timer=setInterval(clock,1000);poll();
   }
