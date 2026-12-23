@@ -89,7 +89,16 @@
   }
   const escName=pair=>pair.map(i=>s.players[i].name).join(' vs ');
 
+  function commandPanel(){
+    if(!s.teams)return '';
+    const score=Alliance.tracker(s.teams,s.players.map(p=>p.vp),s.players);
+    return score+'<section><small>Alliance command</small><div class="buttons">'+
+     button('Replay face-off',{op:'alliance',key:'replay'},'','',!!s.air)+button('Battle cry',{op:'pad',key:'duel'},'','',!!s.air)+'</div>'+
+     s.teams.map((t,i)=>'<h3>'+esc(t.name)+'</h3><div class="buttons">'+button('Edit identity',{op:'alliance',key:'edit',i,before:t.name})+
+      button('File grievance',{op:'alliance',key:'file',i,before:t.name})+'</div>').join('')+'</section>';
+  }
   function live(){
+    if(s.revealing)return '<section><h2>Face-off on TV</h2>'+button('Return to table',{op:'alliance',key:'end'},'primary')+'</section>';
     const count=s.log.filter(x=>x.status!=='aired').length;
     const nav='<nav>'+['Scores','Reports','Council','Soundboard'].map(name=>button(name+(name==='Reports'&&count?' · '+count:''),{tab:name}).replace('<button','<button aria-pressed="'+(tab===name)+'"')).join('')+'</nav>';
     const top=(s.air?'<small>On air · '+esc(s.broadcast)+'</small>':'')+'<div class="buttons">'+
@@ -99,7 +108,7 @@
     if(tab==='Reports')return nav+top+'<p>Air a report for the table. Confirm it separately to count it in the Archives.</p>'+reports();
     if(tab==='Council')return nav+top+settings();
     const declare=button('Declare Winner',{op:'finish'},'primary declare','',!!s.air).replace('>Declare Winner','>'+crown+'Declare Winner');
-    return nav+declare+step('round',s.round,'Round','Victory points')+roster()+top;
+    return nav+declare+commandPanel()+step('round',s.round,'Round','Victory points')+roster()+top;
   }
   const crown='<svg class="victor-mark" aria-hidden="true" viewBox="0 0 28 24"><path d="M3 6l5 5 6-8 6 8 5-5-3 12H6zM7 21h14"/></svg>';
   const review=document.createElement('dialog');
@@ -109,12 +118,12 @@
     if(r.error)return;
     const name=esc(r.player.name);
     review.innerHTML='<form><small id="decision-title">'+(s.practice?'Rehearsal · ':'')+'Confirm winner</small>'+
-      crown+'<h2>'+name+'</h2><strong>'+esc(r.player.faction)+' · '+r.vp+' VP</strong>'+
-      (r.lower?'<label class="override"><input type="checkbox" required> I choose '+name+' with '+r.vp+' VP even though the top score is '+r.high+'.</label>':'')+
-      '<p>Reporting will close. '+(vote?'Players will vote for awards on their phones.':'You’re skipping the awards ballot.')+'</p>'+
+      crown+'<h2>'+name+'</h2><strong>'+esc(r.player.faction)+(r.alliance?'':' · '+r.vp+' VP')+'</strong>'+
+      (r.lower&&r.alliance?'<label class="override"><input type="checkbox" required> Confirm house ruling. This team has not met 14 / 10.</label>':r.lower?'<label class="override"><input type="checkbox" required> I choose '+name+' with '+r.vp+' VP even though the top score is '+r.high+'.</label>':'')+
+      (s.revise?'<p>Keep the existing votes and update the result.</p>':'<p>Reporting will close. '+(vote?'Players will vote for awards on their phones.':'You’re skipping the awards ballot.')+'</p>')+
       (s.waiting?'<p class="caution">'+s.waiting+' waiting. Unheard reports will miss the awards.</p>':'')+
       '<p>'+(s.practice?'Rehearsals don’t count toward the season.':'The Archives record the winner when you start the ceremony.')+'</p>'+
-      '<button class="primary" type="submit">'+(vote?'Confirm &amp; open voting':'Confirm &amp; skip voting')+'</button>'+
+      '<button class="primary" type="submit">'+(s.revise?'Confirm correction':vote?'Confirm &amp; open voting':'Confirm &amp; skip voting')+'</button>'+
       '<button type="button">Keep editing</button></form>';
     review.dataset.sheet=r.review;
     review.querySelector('[type=button]').onclick=()=>review.close();
@@ -135,17 +144,19 @@
     if(s.phase==='vote')html+='<h2>'+esc(s.count)+' voted · '+esc(s.time)+'</h2>';
     if(sheet){
       const players=s.players.map((p,i)=>[i,p.name]),extras=[['','Unknown'],['none','Nobody'],...players];
-      html+=options('Winner','winner',[['','Select winner'],...players]);
+      if(s.teams)html+=Alliance.tracker(s.teams,s.final,s.players);
+      html+=options(s.teams?'Winning alliance':'Winner','winner',[['','Select winner'],...(s.teams?s.teams.map((t,i)=>[i,t.name]):players)]);
       if(r.error)html+='<p class="caution">'+esc(r.error)+'</p>';
+      else if(s.teams)html+='<p>'+esc(r.player.faction)+'</p>'+(r.lower?'<p class="caution">House ruling required.</p>':'');
       else html+='<p>'+esc(r.player.faction)+' · '+r.vp+' VP</p>'+
         (r.lower?'<p class="caution">The top score is '+r.high+' VP. Confirm this exception on your phone before proceeding.</p>':'');
       html+='<p>Score edits update the leader. Review your choice before voting.</p></section><small>Final scores</small>'+roster()+
-        '<section>'+options('First betrayal','betrayal',extras)+options('Biggest disaster','disaster',extras);
-      if(s.log.length)html+='</section><small>Confirm for Archives</small>'+reports()+'<section>';
+        '<section>'+(s.revise?'':options('First betrayal','betrayal',extras)+options('Biggest disaster','disaster',extras));
+      if(!s.revise&&s.log.length)html+='</section><small>Confirm for Archives</small>'+reports()+'<section>';
       if(s.waiting)html+='<p>'+s.waiting+' waiting. Return to the table to review them.</p>';
     }else if(s.phase==='ready'){
       const champ=s.players[s.winnerSeat];
-      html+='<p>'+esc(champ.faction)+' · '+champ.vp+' VP</p><p>'+(s.practice?'Practice only. This win won’t be recorded.':
+      html+='<p>'+(s.teams?esc(Alliance.score(s.teams[s.winnerSeat],s.players.map(p=>p.vp),s.players)):esc(champ.faction)+' · '+champ.vp+' VP')+'</p><p>'+(s.practice?'Practice only. This win won’t be recorded.':
         s.recorded?'Result already recorded.':'Starting the ceremony saves the result and awards in Galactic Archives.')+'</p>';
     }else if(s.title&&s.title!==title)html+='<p>'+esc(s.title)+'</p>';
     return html+'<p>'+esc(s.notice)+'</p><div class="buttons">'+s.buttons.map(([key,label])=>
@@ -220,6 +231,18 @@
     const b=e.target.closest('[data-id]');
     if(!b||pending||b.disabled)return;
     const c=buttons[b.dataset.id];
+    if(c.op==='alliance'&&c.key==='edit'){
+      const name=prompt('Alliance name',c.before)?.trim();if(!name)return;
+      const color=prompt('Team colour · #RRGGBB',s.teams[c.i].color);if(!color)return;
+      const error=Alliance.error(s.teams.map((t,i)=>i===c.i?{...t,name,color}:t),s.players.length);
+      if(error)return alert(error);
+      return sync({...c,name,color});
+    }
+    if(c.op==='alliance'&&c.key==='file'){
+      const v=prompt(c.before+' · Choose a grievance number\n'+Alliance.categories.map(([k],j)=>(j+1)+' · '+k).join('\n'));
+      if(!/^[1-6]$/.test(v)||!confirm('File '+Alliance.categories[v-1][0]+' against '+c.before+'?'))return;
+      return sync({...c,case:v-1});
+    }
     if(c.local==='arm'){
       disarm();armUntil=Date.now()+8000;
       armTimeout=setTimeout(()=>{disarm();if(!dead)render()},8000);

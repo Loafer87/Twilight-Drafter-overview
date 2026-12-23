@@ -1,7 +1,7 @@
 (()=>{
  const root=document.querySelector('#crewArchive');if(!root)return;
  const C=CrewCloud,L=CrewLedger,esc=councilEscape,old=councilRenderArchive;
- const pages=['Dossiers','Rivalries','Hall of Fame','Record book','Vault','Game files','Host controls'];
+ const pages=['Dossiers','Rivalries','Hall of Fame','Record book','Vault','Game files','Host controls','Alliances'];
  const initials=n=>esc(n.slice(0,2).toUpperCase());
  const date=t=>new Date(t).toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'});
  const button=(id,title,cls='')=>'<button class="'+cls+'" data-action="'+id+'">'+title+'</button>';
@@ -171,7 +171,7 @@
    selected=data.byId.get(person)||data.players[0];person=selected?.id||'';
    const admin=document.querySelector('#councilArchive');admin.hidden=page!==5||demo;
    const side=[0,1,4].includes(page)&&selected;
-   const html=page===5?files():page===6?wrap('Private cloud archive','<div id="ca-cloud">'+syncPanel()+'</div>'):page===2?hall():page===3?records():!selected?info('Your first draft will create the crew profiles.'):[dossier,rivalries,null,null,vault][page](selected);
+   const html=page===7?Protocol.hall(book):page===5?files():page===6?wrap('Private cloud archive','<div id="ca-cloud">'+syncPanel()+'</div>'):page===2?hall():page===3?records():!selected?info('Your first draft will create the crew profiles.'):[dossier,rivalries,null,null,vault][page](selected);
    root.innerHTML='<div class="ca-header"><div><small>'+(demo?'Sample season · Fictional results':'Season 01 · '+data.games.length+' completed games')+'</small><h1>Galactic Archives</h1></div><div class="ca-controls">'+button('press',data.games.length?'The Galactic Gazette':'Preview the Galactic Gazette','ca-press')+button('sample',demo?'Return to Season 1':'Explore sample season')+(demo?'':button('cloud',esc(C.stateOf().status),'ca-sync'))+'</div></div>'+
     '<nav aria-label="Archive sections">'+pages.map((t,i)=>demo&&i>4?'':button('page'+i,t,i===page?'chosen':'')).join('')+'</nav>'+
     '<div class="ca-body '+(side?'split':'')+'">'+(side?rail():'')+'<div class="ca-main">'+html+'</div></div>';
@@ -210,6 +210,7 @@
    else if(verb==='poster')return card(null,data.games[n]);
    else if(verb==='listen'){if(councilVoiceEnabled)councilSpeak(selected.name+'. '+selected.title+'. '+selected.assessment,'verdict');else toast('Turn on AI Voice to hear the Council');return}
    else if(demo)return;
+   else if(verb==='fix')return Protocol.edit(book.sessions[n],render);
    else if(verb==='lore')return editLore(selected.id);
    else if(verb==='cloud')page=6;
    else if(verb==='confirm'){

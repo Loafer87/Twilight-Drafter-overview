@@ -8,8 +8,10 @@ window.LiveCouncil=(()=>{
     if(g.practice)return;
     const store=councilLoadStore(),s=store.sessions.find(s=>s.id===g.session);
     if(!s)return;
+    if(s.status==='alliance-complete'&&(!g.finish?.saved||s.winningTeam!==g.finish.winner||s.live.vp.some((v,i)=>v!==g.vp[i])))return;
     const {roster,vp,round,started,log}=g;
-    s.live={roster,vp,round,started,ticks:g.ticks,ended:g.finish?.time,ai:g.ai,honours:g.honours,turnout:g.finish?.turnout,log:log.filter(e=>e.status!=='dismissed')};
+    if(g.teams)s.teams=Protocol.strip(g.teams);
+    s.live={roster:g.teams?roster.map(({photo,...r})=>r):roster,vp,round,started,ticks:g.ticks,ended:g.finish?.time,ai:g.ai,honours:g.honours,turnout:g.finish?.turnout,log:log.filter(e=>e.status!=='dismissed')};
     councilSaveStore(store);
   }
   async function post(url,body){
@@ -21,9 +23,10 @@ window.LiveCouncil=(()=>{
   function start(data){
     if(live)return;
     CouncilChamber.stop();
-    const roster=data.rows.map(r=>({name:r.name,faction:r.f.name,speaker:!!r.speaker}));
+    const roster=data.rows.map(r=>({...data.teams&&{photo:r.photo,profileId:r.id},name:r.name,faction:r.f.name,speaker:!!r.speaker}));
     const past=data.trial?null:councilCurrentSession()?.live;
-    open({room:hex(16),host:hex(32),practice:data.trial,session:data.session.id,roster,holder:data.holder,
+    if(data.teams&&!data.trial)AllianceSetup.clear();
+    open({...(data.teams?{teams:data.teams}:{}),room:hex(16),host:hex(32),practice:data.trial,session:data.session.id,roster,holder:data.holder,
       calls:ChamberForecasts.judge(data.session).calls.map(c=>[c.label,c.name]),
       round:past?.round||1,vp:past?.vp||roster.map(()=>0),started:past?.started||Date.now(),log:past?.log||[],after:0,
       ticks:past?.ticks||[],review:false,pace:30,quiet:false,ai:past?.ai!==false,asides:0});
@@ -55,7 +58,7 @@ window.LiveCouncil=(()=>{
             const f=factions.find(f=>f.name===p.faction),tint=f?GalaxyProfiles.of(f).tint:'#ffd897';
             return `<div class="lc-seat" style="--tint:${tint}">
               <div class="lc-face" style="background-image:url('${f?.portrait?.url||'galaxy-sky.webp'}');background-position:${f?.portrait?.position||'center'}"></div>
-              <div><b>${esc(p.name)}</b> <em>${[p.speaker?'Speaker':'',p.name===g.holder?'Golden Banana':''].filter(Boolean).join(' · ')}</em><span>${esc(p.faction)}</span></div>
+              <div><b>${esc(p.name)}</b> <em>${g.teams?'<span class="ap-tag"></span>':''}${[p.speaker?'Speaker':'',p.name===g.holder?'Golden Banana':''].filter(Boolean).join(' · ')}</em><span>${esc(p.faction)}</span></div>
               <div class="lc-points"><button data-idx="${i}" data-delta-vp="-1" aria-label="Remove point from ${esc(p.name)}">−</button><strong id="lc-p${i}"></strong><small>VP</small><button data-idx="${i}" data-delta-vp="1" aria-label="Add point for ${esc(p.name)}">+</button></div>
               </div>`;
           }).join('')}
@@ -69,9 +72,9 @@ window.LiveCouncil=(()=>{
           <button id="lc-retry" hidden>Reconnect</button>
         </aside>
       </div>
-      <div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>
+      ${g.teams?'<div id="ap-points"></div>':`<div class="lc-predictions">${g.calls.map(([label,name])=>`<div><small>${esc(label)}</small><b>${esc(name)}</b></div>`).join('')}</div>`}
       <div class="lc-feed"><div class="council-lens incident-orb" data-mood="composed"></div><div aria-live="polite"><small></small><p></p></div><button class="lc-hot" id="lc-review-now" hidden>Review report ›</button></div>
-      <footer><div><button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
+      <footer><div>${g.teams?'<button id="ap-manager">Alliances</button>':''}<button id="lc-log">Incident log</button><button id="lc-quiet"></button><button id="lc-settings">Settings</button></div>
       <div><button id="lc-pair">Pair phone</button><button id="lc-tv">TV mode</button><button id="lc-end">Exit table</button><button class="lc-hot" id="lc-finish">Conclude game ›</button></div></footer>
     </div>
     <section class="lc-override" hidden aria-live="assertive">
@@ -80,7 +83,15 @@ window.LiveCouncil=(()=>{
     <dialog class="lc-popup"><button id="lc-x" aria-label="Close panel">×</button><section></section></dialog>`;
     const popup=get('.lc-popup'),panel=get('.lc-popup section'),overlay=get('.lc-override');
     const isOpen=()=>dialog===live;
+    const ops=g.teams&&Protocol.operations(g,()=>{scores();controls()},persist,()=>!!air||closing||finale);
+    if(ops)get('#ap-manager').onclick=ops.menu;
     function scores(){
+      if(g.teams){
+        get('#ap-points').innerHTML=Alliance.tracker(g.teams,g.vp,g.roster);
+        dialog.querySelectorAll('.ap-tag').forEach((el,i)=>{
+          const t=Alliance.teamAt(g.teams,i);el.textContent=t.name+' · ';el.style.color=Alliance.colour(t.color);
+        });
+      }
       get('.lc-round strong').textContent=pad(g.round);
       g.vp.forEach((v,i)=>get('#lc-p'+i).textContent=v);
       const lead=Math.max(...g.vp);
@@ -195,7 +206,7 @@ window.LiveCouncil=(()=>{
         turn.writing=e;controls();
         const {player,other}=c;
         try{
-          const data=await post('/api/council-live',{op:'write',kind:e.kind,player:player.name,faction:player.faction,other,mood,statement:e.note});
+          const data=await post('/api/council-live',{op:'write',kind:e.kind,player:player.name,faction:player.faction,other,mood,statement:e.note||'',...(g.teams?{alliances:Protocol.context(g.teams,g.roster,g.practice?null:councilLoadStore(),g.log)}:{})});
           if(data.line)line=data.line;
         }catch{}
       }
@@ -264,6 +275,7 @@ window.LiveCouncil=(()=>{
       }
     }
     function clock(){
+      if(ops&&(ops.showing()||document.querySelector('dialog.ap-box[open]')))return;
       const now=Date.now();
       if(!finale&&!closing)signal?.update(!!air||popup.open);
       get('.lc-clock strong').textContent=I.elapsed(now-g.started);
@@ -372,13 +384,16 @@ window.LiveCouncil=(()=>{
     const remote=window.CouncilConsole?.attach({g,button:get('#lc-pair'),popup,panel,panelFor,reviewAll,controls,
       mute:()=>{if(air?.mute){air.audio?.abort();air.mute()}},
       online:()=>online&&!closed&&!closing,
-      live:()=>({quiet:g.quiet,review:g.review,fullChaos:g.fullChaos,waitingNotes:waitingKey(),ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
+      live:()=>({...(ops?{revealing:ops.showing()}:{}),quiet:g.quiet,review:g.review,fullChaos:g.fullChaos,waitingNotes:waitingKey(),ai:g.ai,pace:g.pace,asides:g.asides,air:air?.id||null,
         adaptive:g.adaptive,bulletins:g.bulletins,fxVolume:g.fxVolume,fxStatus:signal?.status(),level:director?.level(),
         grudges:director?.grudges().map(({a,b})=>[a,b]),cooling:Date.now()<nuclearReady,
         alert:air?.style,
         broadcast:air?.writing?'Preparing commentary…':air?overlay.querySelector('h2').textContent:''}),
       run(c){
         if(!isOpen()||closing||finale||popup.open)return false;
+        if(ops&&!ops.showing()&&document.querySelector('dialog.ap-box[open]'))return false;
+        if(ops&&c.op==='alliance')return ops.command(c);
+        if(ops?.showing())return false;
         if(c.op==='queueNotes')return queueNotes(c.key);
         if(c.op==='setting'&&c.key==='fullChaos'&&c.before===g.fullChaos)return chaos(!g.fullChaos);
         if(c.op==='stop'&&air&&air.id===c.before){stopAir();return true}

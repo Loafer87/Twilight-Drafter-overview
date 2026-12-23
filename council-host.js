@@ -38,7 +38,9 @@ function councilLocalVerdict(ctx){
 }
 function prepareCouncilVerdict(chamber){
   const ctx=councilVerdictContext();window.CouncilPersonality.live?.direct(ctx);
-  if(chamber){
+  if(chamber?.teams){
+    ctx.tableLore.unshift('Announce these opposing alliances and one short, profane prediction for their matchup. No individual winner, no invented actions. '+chamber.summary);
+  }else if(chamber){
     ctx.tableLore.unshift('The Council has just filed these predictions. '+chamber.summary+' Give one short, profane justification tied to their locked factions. Respect these exact calls. All three are speculation. Do not read out a list or invent actual results. Keep it under 45 words.');
   }else if(window.CouncilGalaxy&&$('#gx-enabled').checked){
     ctx.tableLore=[...(ctx.tableLore||[]),'Close with a short, specific prediction about a clash, bargain or betrayal between two named delegates based on their locked factions. Mark this clearly as speculation. No invented map positions, past incidents, scores or outcomes.'];

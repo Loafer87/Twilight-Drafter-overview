@@ -36,7 +36,7 @@ window.GalaxyTable=(()=>{
       <div class="gt-lineup" aria-label="Draft order">${state.assignments.map((s,i)=>{
         const current=i===seat,title=s.chosen?.name||(current?'Choosing now':'Awaiting call');
         return `<div class="${current?'gt-now':''}" style="--ink:${current?'#ffdd94':s.chosen?GalaxyProfiles.of(s.chosen).tint:'#88849b'}" ${current?'aria-current="step"':''}>
-          <i>${pad(i+1)}</i><div><b>${esc(playerName(s.playerIdx))}</b><span>${esc(title)}</span></div></div>`;
+          <i>${pad(i+1)}</i><div><b>${esc(playerName(s.playerIdx))}</b><span>${state.alliance?esc(Alliance.teamAt(state.alliance.teams,s.playerIdx).name)+' · ':''}${esc(title)}</span></div></div>`;
       }).join('')}</div>
       <div class="gt-heading"><small>Pick ${pad(seat+1)} / ${pad(state.players)}${a.speaker?' &nbsp; · &nbsp; Speaker':''}</small>
         <h1>${esc(playerName(a.playerIdx))}<span>Choose your civilization</span></h1></div>
@@ -89,9 +89,10 @@ window.GalaxyTable=(()=>{
   // It never starts a session, deals from the real deck, or writes pick history.
   function enter(demo=false){
     if(state.phase!=='setup'||saved)return;
+    if(window.AllianceSetup&&!AllianceSetup.lock())return;
     saved={...state};
     const players=Math.max(2,Math.min(8,state.players));
-    const names=Array.from({length:players},(_,i)=>state.names[i]||['Joshua','Chris','Shane','Ashley','Kevin','Spencer','J.D.','Guest'][i]);
+    const names=Array.from({length:players},(_,i)=>state.alliance?playerName(i):state.names[i]||['Joshua','Chris','Shane','Ashley','Kevin','Spencer','J.D.','Guest'][i]);
     const front=['base-0','base-3','pok-6','te-3','base-6','pok-3','base-15','te-2','pok-0'];
     const pool=front.map(id=>factions.find(f=>f.id===id)).concat(factions.filter(f=>f.exp!=='ds'&&!front.includes(f.id)));
     const order=names.map((_,i)=>i);

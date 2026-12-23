@@ -48,6 +48,11 @@ window.ReckoningAwards=(()=>{
   function add(group){
    const {kind,seat,round}=group[0],n=group.length;
    if(out.length>=7||used.has(kind))return;
+   if(g.teams&&kind>=12){
+     const team=Alliance.teamAt(g.teams,seat),[title,line]=Alliance.categories[kind-12];
+     out.push({title,category:'Alliance citation',icon:7,seats:team.seats,evidence:team.name+' · Round '+round,line:team.name+'. '+line});
+     used.add(kind);team.seats.forEach(i=>recipients.add(i));return;
+   }
    const row=citations[kind],title=row[Math.min(3,n)];
    const category=CouncilIncidents.types[kind][0];
    const evidence=category+' · '+n+' aired report'+(n===1?'':'s')+' · Round '+round;
@@ -56,7 +61,7 @@ window.ReckoningAwards=(()=>{
   }
   for(const group of filed)if(!recipients.has(group[0].seat))add(group);
   for(const group of filed)add(group);
-  if(out.length<7&&g.holder&&finish.winner===g.roster.findIndex(p=>p.speaker)&&finish.winner===g.roster.findIndex(p=>p.name===g.holder)){
+  if(!g.teams&&out.length<7&&g.holder&&finish.winner===g.roster.findIndex(p=>p.speaker)&&finish.winner===g.roster.findIndex(p=>p.name===g.holder)){
    const i=finish.winner;
    out.push({title:'Absolute Monarchy',category:'Rare distinction',icon:8,seats:[i],evidence:'Speaker · Champion · Banana defence',line:name(i)+', you held the Speaker token, defended the Banana and won. We are running out of ways to say conflict of interest.'});
   }
@@ -70,11 +75,11 @@ window.ReckoningAwards=(()=>{
    {type:'opening',kicker:'The Council reconvenes',title:'The Galactic Reckoning',detail:duration+' · Round '+g.round+' · '+finish.turnout+(finish.turnout===1?' ballot':' ballots'),
     line:duration+'. '+aired.length+' aired report'+(aired.length===1?'':'s')+'. The galaxy is finally at peace. Please keep your hands where the Council can see them.'}
   ];
-  if(grades.graded)slides.push({type:'predictions',kicker:'Office of inconvenient evidence',title:grades.hits+' of '+grades.graded+' correct',grades:grades.calls,line:ChamberForecasts.recap(session)});
+  if(!g.teams&&grades.graded)slides.push({type:'predictions',kicker:'Office of inconvenient evidence',title:grades.hits+' of '+grades.graded+' correct',grades:grades.calls,line:ChamberForecasts.recap(session)});
   for(const a of awards)slides.push({...a,type:'award',kicker:a.category,detail:a.seats.map(i=>g.roster[i].name).join(' & '),mood:'intrigued'});
   g.roster.forEach((p,i)=>{
    const logs=aired.filter(e=>e.seat===i),rank=1+g.vp.filter(v=>v>g.vp[i]).length;
-   const wins=awards.filter(a=>a.seats.includes(i)),last=logs.at(-1),score=g.vp[i],winner=i===finish.winner;
+   const wins=awards.filter(a=>a.seats.includes(i)),last=logs.at(-1),score=g.vp[i],winner=g.teams?g.teams[finish.winner].seats.includes(i):i===finish.winner;
    const title=wins[0]?.title||(winner?'Sovereign elect':logs.length?'Person of interest':p.speaker?'Presiding officer':'Clean file');
    const facts=[score+' VP',winner?'Winner':(g.vp.filter(v=>v===score).length>1?'Tied ':'')+'Rank '+rank,logs.length+' aired',wins.length+(wins.length===1?' honour':' honours')];
    const rival=g.roster[last?.other]?.name;
@@ -102,11 +107,17 @@ window.ReckoningAwards=(()=>{
      'Nothing made the broadcast. You may collect your deposit at the door.',
      'We have no aired reports on you. I find that deeply inconvenient.'
    ];
-   const review=last?'Round '+last.round+'. '+comment[last.kind]:wins.length?
+   const review=last?'Round '+last.round+'. '+(comment[last.kind]||'Your alliance has been referred for mediation.'):wins.length?
     'No aired complaints. The table still put your name on '+wins[0].title+'.':quiet[i];
    slides.push({type:'review',seat:i,kicker:'Performance review · '+p.faction,title:p.name,detail:title,evidence:facts.join(' · '),
      line:p.name+', '+score+' victory point'+(score===1?'':'s')+'. '+review,mood:logs.length>1?'irritated':'suspicious'});
   });
+  if(g.teams){
+    const t=g.teams[finish.winner],score=Alliance.score(t,g.vp,g.roster);
+    slides.push({type:'crown',seat:t.seats[0],seats:t.seats,kicker:finish.override?'House ruling':'Alliance victory',title:t.name,detail:score,
+      line:t.name+' takes the galaxy! '+t.seats.map(i=>g.roster[i].name+' with '+g.vp[i]+' points').join(' and ')+'. Two champions. One throne. Sort out the seating yourselves. The Banana stays put.',mood:'gold'});
+    return {slides,awards};
+  }
   slides.push({type:'crown',seat:finish.winner,kicker:'The throne of Mecatol Rex',title:champ.name,detail:champ.faction+' · '+g.vp[finish.winner]+' VP',
     line:'Let the record stand. '+champ.name+', at the head of '+champ.faction+', has won the galaxy with '+g.vp[finish.winner]+' victory points. Rise, Emperor. May your reign be brief.',mood:'gold'});
   const before=g.holder,defence=session.bananaAtStake&&session.bananaHolderBeforeId===session.winnerId;

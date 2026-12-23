@@ -1,6 +1,6 @@
 window.ReckoningShow=(()=>{
  const esc=councilEscape,reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
- function play(root,g,{slides,awards,chronicles},done){
+ function play(root,g,{slides,awards,chronicles,correct},done){
    let index=-1,playing=true,muted=!councilVoiceEnabled,stamp=0,space,music,advance,timeout,stopped=false;
    const get=s=>root.querySelector(s);
    root.innerHTML='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="rk-cut" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 4 4 4 0 -0.08"/></filter></defs></svg><section class="rk-theatre"><header><small></small><div class="rk-progress"><i></i></div><strong></strong></header><main></main><footer><div><button id="rk-prev">‹ Back</button><button id="rk-pause"></button><button id="rk-voice"></button></div><div><button id="rk-exit">End show</button><button class="rk-primary" id="rk-next"></button></div></footer></section>';
@@ -86,14 +86,18 @@ window.ReckoningShow=(()=>{
      clear();playing=false;
      get('header strong').textContent='Filed';
      main.className='rk-summary';
-     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+(g.finish.turnout===1?' ballot':' ballots')+'</small><h1>Long live '+esc(g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Galactic Archives.')+'</p></div>';
+     main.innerHTML='<div class="rk-copy"><small>Final record · '+g.finish.turnout+(g.finish.turnout===1?' ballot':' ballots')+'</small><h1>Long live '+esc(g.teams?.[g.finish.winner]?.name||g.roster[g.finish.winner].name)+'</h1><div class="rk-roll">'+awards.map(a=>'<div><span>'+esc(a.title)+'</span><b>'+esc(a.seats.map(i=>g.roster[i].name).join(' & '))+'</b></div>').join('')+'</div><p>'+(g.practice?'Rehearsal complete. Your real records are untouched.':'Result recorded in Galactic Archives.')+'</p></div>';
      get('footer').innerHTML='<button id="rk-replay">Replay ceremony</button><button class="rk-primary" id="rk-return">Return ›</button>';
      get('#rk-return').onclick=done;
+     if(correct){
+       get('#rk-return').insertAdjacentHTML('beforebegin','<button id="rk-correct">Correct result</button>');
+       get('#rk-correct').onclick=correct;
+     }
      if(chronicles){
        get('#rk-return').insertAdjacentHTML('beforebegin','<button class="rk-primary" id="rk-gazette">The Galactic Gazette</button>');
        get('#rk-gazette').onclick=chronicles;
      }
-     get('#rk-replay').onclick=()=>{stop();Object.assign(handle,play(root,g,{slides,awards,chronicles},done))};
+     get('#rk-replay').onclick=()=>{stop();Object.assign(handle,play(root,g,{slides,awards,chronicles,correct},done))};
    }
    async function show(i){
      if(stopped)return;

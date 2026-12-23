@@ -39,6 +39,7 @@
 <link rel="preload" as="image" href="galaxy-sky.webp">
 <link rel="stylesheet" href="home/council.css">
 <link rel="preload" as="image" href="home/capital.webp">
+<link rel="stylesheet" href="alliance/style.css">
 </head>
 <body>
 <canvas id="space"></canvas><div class="aurora"></div>
@@ -61,6 +62,12 @@
             <button type="button" id="lc-resume" hidden>Resume Live Council</button>
           </div>
         </header>
+        <button id="ap-resume" class="btn primary" hidden>Resume alliance draft ›</button>
+        <div id="ap-mode" role="group" aria-label="Game mode">
+          <button data-mode="standard" aria-pressed="true">Standard <span>Galactic Free-for-All</span></button>
+          <button data-mode="alliance" aria-pressed="false">Alliance <span>The Alliance Protocol</span></button>
+        </div>
+        <section id="ap-form" hidden></section>
         <div class="hm-setup">
           <section class="hm-pool">
             <div class="hm-heading"><i data-symbol="orbit"></i><h2>Faction Pool</h2><span id="hm-count" aria-live="polite"></span></div>
@@ -169,6 +176,7 @@
 <script src="chamber-forecasts.js"></script>
 <script src="chamber.js"></script>
 <script src="live/qr.js"></script>
+<script src="alliance/model.js"></script>
 <script src="live/incidents.js"></script>
 <script src="live/awards.js"></script>
 <script src="live/show.js"></script>
@@ -187,5 +195,8 @@
 <script src="chronicles/chronicler.js"></script>
 <script src="archives/crew.js"></script>
 <script src="home/council.js"></script>
+<script src="alliance/intel.js"></script>
+<script src="alliance/protocol.js"></script>
+<script src="alliance/setup.js"></script>
 </body>
 </html>

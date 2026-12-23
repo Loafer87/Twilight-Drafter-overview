@@ -9,6 +9,14 @@ function councilDeleteProfile(profileId){
   delete store.achievements[profileId];
   store.sessions=(store.sessions||[]).map(session=>{
     if(!(session.players||[]).some(p=>p.profileId===profileId))return session;
+    if(session.teams){
+      // Keep the remaining players' score, grievance and partnership indexes stable.
+      const seat=session.players.findIndex(p=>p.profileId===profileId);
+      const anon={profileId:'removed-'+session.id+'-'+seat,name:'Removed player'};
+      Object.assign(session.players[seat],anon);
+      if(session.live?.roster?.[seat])Object.assign(session.live.roster[seat],anon);
+      return session;
+    }
     session.players=(session.players||[]).filter(p=>p.profileId!==profileId);
     if(session.winnerId===profileId){session.status='drafted';session.completedAt=null;session.winnerId=null;session.winnerName=null;session.winnerVp=null}
     return session;

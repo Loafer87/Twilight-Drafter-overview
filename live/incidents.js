@@ -13,11 +13,16 @@ window.CouncilIncidents=(()=>{
     ,['Deal honoured','A Person of Their Word','Someone kept a promise. Check the box for the correct game.','A deal survived contact with a better offer. Alert the museum.']
     ,['Revenge','Return to Sender','The grievance department has marked this one paid in full.','Revenge is a dish best served with a fleet on the side.']
   ];
+  if(window.Alliance)types.push(...Alliance.categories.map(([name,line])=>[name,name,line,line]));
   function classify(entry,game){
     const player=game.roster[entry.seat],other=game.roster[entry.other]?.name||'';
     const type=types[entry.kind],earlier=game.log.filter(x=>x.status==='aired'&&x.seat===entry.seat&&x!==entry);
     const repeats=earlier.filter(x=>x.kind===entry.kind).length;
     const award=repeats?'':type[1];
+    if(entry.kind>=12&&game.teams){
+      const t=Alliance.teamAt(game.teams,entry.seat),pair=t.seats.map(i=>game.roster[i].name).join(' and ');
+      return {player,other,award,claim:type[0]+' · '+t.name+' · '+pair,line:t.name+'. '+pair+'. '+type[2]};
+    }
     const claim=type[0]+' · '+player.name+(other?' → '+other:'');
     const line=entry.kind===0&&other&&!repeats?
       player.name+' allegedly betrayed '+other+'. '+other+', the Council has one question. Why the hell did you trust '+player.name+'?':
@@ -74,6 +79,11 @@ window.CouncilIncidents=(()=>{
       if(item.number<=g.after)continue;
       g.after=item.number;
       const entry={...item,round:g.round,status:holds(g,item)?'pending':'queued'};
+      const code=g.teams&&/^#([1-6])(?:\s|$)/.exec(item.note||'');
+      if(code){
+        const t=Alliance.teamAt(g.teams,entry.seat);
+        if(t){entry.kind=11+Number(code[1]);entry.other=t.seats.find(i=>i!==entry.seat)}
+      }
       g.log.push(entry);added.push(entry);
     }
     return added;

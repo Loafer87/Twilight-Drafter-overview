@@ -1,7 +1,7 @@
 window.CouncilConsole=(()=>{
   // Only these theatre controls may be invoked. Never accept selectors from the handset.
-  const actions={sheet:['back','open','skip','sample'],vote:['extend','seal'],ready:['play'],
-    show:['prev','pause','voice','next','exit'],summary:['replay','gazette','return'],
+  const actions={sheet:['back','open','skip','sample'],vote:['extend','seal'],ready:['play','correct'],
+    show:['prev','pause','voice','next','exit'],summary:['replay','gazette','return','correct'],
     paper:['play','intro','timeline','paper','close'],film:['prev','play','voice','music','next','end']};
   const get=s=>document.querySelector(s);
   const fields=['winner','betrayal','disaster'];
@@ -18,6 +18,7 @@ window.CouncilConsole=(()=>{
       slide:find('header strong,header span')?.textContent,
       title:find('h1,main h2,section h2')?.textContent?.slice(0,120)};
     if(phase==='sheet'){
+      if(control('correct')===null&&control('open').textContent==='Apply correction')state.revise=true;
       state.final=results().map(el=>el.valueAsNumber);
       fields.forEach(k=>state[k]=control(k).value);
     }
@@ -43,7 +44,7 @@ window.CouncilConsole=(()=>{
     if(c.op!=='stage'||s.slide!==c.slide||!s.buttons.some(([id,label])=>id===c.key&&label===c.label))return false;
     if(['skip','open'].includes(c.key)){
       if(!CouncilResult.accepts(s,c))return false;
-      control(c.key).beginFromHost(c.override===true);
+      control(c.key).beginFromHost(!!s.teams||c.override===true);
       return true;
     }
     if(c.key==='seal')control('seal').sealFromHost();
@@ -67,7 +68,7 @@ window.CouncilConsole=(()=>{
     }
     const cancel=()=>{if(confirm('Disconnect the host phone? You can pair again at the live table.'))stop()};
     function snapshot(){
-      const base={practice:g.practice,table:g.room.slice(-5).toUpperCase(),round:g.round,
+      const base={...(g.teams?{teams:Protocol.strip(g.teams)}:{}),practice:g.practice,table:g.room.slice(-5).toUpperCase(),round:g.round,
         players:g.roster.map((p,i)=>({name:p.name,faction:p.faction,vp:g.vp[i],tint:get('#lc-p'+i).closest('.lc-seat').style.getPropertyValue('--tint')}))};
       const {root,state}=theatre();
       if(root&&!root.querySelector('#host-unlink')){
@@ -84,7 +85,7 @@ window.CouncilConsole=(()=>{
           note:['queued','pending'].includes(e.status)?e.note:undefined})).filter(e=>state?e.status==='aired':e.status!=='dismissed');
       }
       if(g.finish){
-        data.winnerName=g.roster[g.finish.winner]?.name;
+        data.winnerName=g.teams?.[g.finish.winner]?.name||g.roster[g.finish.winner]?.name;
         data.winnerSeat=g.finish.winner;data.recorded=!!g.finish.saved;
       }
       return {...base,...data};

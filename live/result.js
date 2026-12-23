@@ -3,6 +3,12 @@ window.CouncilResult=(()=>{
   function inspect(s){
     if(s?.phase!=='sheet'||!Array.isArray(s.players)||!s.players.length||!Array.isArray(s.log)||!Array.isArray(s.final)||s.final.length!==s.players.length||
       !s.final.every(n=>Number.isInteger(n)&&n>=0&&n<=30))return {error:'Correct the final scores on the TV.'};
+    if(s.teams){
+      const d=Alliance.decision(s.teams,s.final,s.winner);
+      if(d.error)return d;
+      return {alliance:true,player:{name:d.team.name,faction:Alliance.score(d.team,s.final,s.players)},lower:d.house,
+       review:JSON.stringify([!!s.revise,s.teams,s.final,s.winner,s.betrayal,s.disaster,s.waiting,s.log.map(e=>!!e.confirmed)])};
+    }
     const high=Math.max(...s.final);
     if(s.winner==='')return {error:high?'Choose the winner to break the tie.':'Choose a winner or enter final scores.'};
     const i=Number(s.winner);

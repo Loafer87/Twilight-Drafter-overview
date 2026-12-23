@@ -44,6 +44,7 @@
         if(seat){seat.order=i+1;seat.speaker=Boolean(a.speaker);ordered.push(seat)}
       });
       session.players.forEach(seat=>{if(!ordered.includes(seat))ordered.push(seat)});
+      if(state.alliance)session.teams=Alliance.assign(state.alliance.teams,state.assignments.map(a=>a.playerIdx)).map(({logo,...t})=>t);
       session.players=ordered;councilSaveStore(store);
     }catch(e){}
   }
@@ -306,6 +307,7 @@
         }
         mulliganUsedByPlayer.add(key);
         applyMulliganPenalties(target);
+        window.AllianceSetup?.checkpoint();
         state.selected=null;
         $('#stageScreen').inert=true;
         showMulliganRuling(target,mulliganPenaltyByPlayer.get(key));
@@ -339,7 +341,10 @@
     mulliganUsedByPlayer.clear();mulliganPenaltyByPlayer.clear();PICK_TRACES.clear();
     latestVerdictTrace=null;pending.clear();window.__councilMulliganPauseImpatience=false;
   }
-  window.CouncilMulligan={bind,clear};
+  window.CouncilMulligan={bind,clear,
+    snapshot:()=>({used:[...mulliganUsedByPlayer],penalties:[...mulliganPenaltyByPlayer]}),
+    restore(x){clear();x?.used.forEach(k=>mulliganUsedByPlayer.add(k));x?.penalties.forEach(([k,v])=>mulliganPenaltyByPlayer.set(k,v))}
+  };
 
   const baseCouncilContextForMulligan=councilContext;
   councilContext=function(a,f){

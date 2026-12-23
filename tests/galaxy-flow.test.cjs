@@ -320,3 +320,29 @@ test('demo results stay in memory, close cancels pending audio, and names are es
   assert.notEqual(node('#cc-line').textContent,opening);
   assert.equal(run('prior===JSON.stringify(councilLoadStore())'),true);
 });
+
+for(const n of [4,6,8])test('Alliance '+n+' · full individual draft with a demotion, burn and checkpoint',async()=>{
+  const {node,run,click}=rig(Array.from({length:n},(_,i)=>'Seat '+i));
+  for(const name of ['archives/ledger','alliance/model','alliance/intel','alliance/protocol'])run(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'));
+  run('state.alliance={teams:Array.from({length:'+n+'/2},(_,i)=>({name:"Team "+i,color:Alliance.palette[i],seats:[2*i,2*i+1]})),portraits:{}};Protocol.reveal=()=>{};Protocol.chamber=()=>{}');
+  click('#tr-classic');
+  for(const id of ['#mulliganDropOrder','#mulliganDropFaction']){node(id).checked=true;node(id).onchange()}
+  run('begin()');await Promise.resolve();click('[data-exit]');click('[data-next]');
+  const lock=()=>run('selectFaction(state.assignments[state.current].options[0].name);confirmSelection()');
+  const owner=run('state.assignments[0].playerIdx');
+  lock();click('[data-appeal]');click('button');
+  assert.equal(run('state.assignments[1].playerIdx'),owner);
+  run('CouncilMulligan.restore(JSON.parse(JSON.stringify(CouncilMulligan.snapshot())))');
+  assert.equal(run('__councilMulliganDebug.uses()[0]'),owner);
+  for(let i=0;i<n;i++){
+    assert.equal(run('state.assignments[state.current].options.length'),i===1?2:3);
+    assert.ok(run('state.assignments[state.current].options.every(f=>!state.picks.some(p=>p.faction.name===f.name))'));
+    lock();
+    assert.ok(run('state.assignments[state.current].options.slice(1).every(f=>state.factionDeck.some(x=>x.name===f.name))'));
+    node('[data-next]').disabled=false;click('[data-next]');
+  }
+  assert.equal(run('state.phase'),'final');
+  assert.equal(run('new Set(state.picks.map(p=>p.faction.name)).size'),n);
+  assert.ok(run('councilCurrentSession().teams.every((t,i)=>t.seats.every(k=>Math.floor(state.picks[k].playerIdx/2)===i))'));
+  assert.equal(run('councilCompleteSession(state.councilSessionId,{winnerId:councilCurrentSession().players[0].profileId})'),null);
+});

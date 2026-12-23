@@ -23,8 +23,10 @@ window.CouncilChamber=(()=>{
     ];
     const summary=reads[hashSeed(state.seed+'|closing')%reads.length];
     const players=rows.map((r,i)=>({profileId:r.id,name:r.name,faction:r.f.name,speaker:r.speaker,order:i+1}));
-    return {rows,trial,forecasts,summary,holder:holder?.displayName||rows.find(r=>r.holder)?.name,
+    const data={rows,trial,forecasts,summary,holder:holder?.displayName||rows.find(r=>r.holder)?.name,
       session:{players,forecasts,status:'drafted'}};
+    if(state.alliance)Protocol.plan(data);
+    return data;
   }
   function show(data,verdict){
     stop();state.phase='final';councilObserverState().turn=null;
@@ -32,6 +34,7 @@ window.CouncilChamber=(()=>{
       councilUpdateSessionRoster();
       const store=councilLoadStore(),s=councilCurrentSession(store);
       if(s){
+        if(data.teams){s.teams=data.session.teams;s.players=data.session.players}
         s.forecasts??=data.forecasts;
         data.session=s;councilSaveStore(store);
         data.saved=!!councilCurrentSession()?.forecasts;
@@ -41,6 +44,9 @@ window.CouncilChamber=(()=>{
     data.line=data.summary;
     draw();
     const ticket=generation;
+    if(data.teams){
+      verdict?.promise?.then(r=>{if(current===data&&generation===ticket&&r?.source==='llm'){data.line=r.text;$('#cc-line').textContent=r.text}});
+      Protocol.reveal(data.teams,data.rows,{practice:data.trial});return}
     // If service latency outlasts the reveal, the signed calls speak for themselves.
     const fallback=new Promise(resolve=>setTimeout(()=>resolve(null),3200));
     Promise.race([verdict?.promise||Promise.resolve(null),fallback]).then(result=>{
@@ -68,11 +74,12 @@ window.CouncilChamber=(()=>{
   function leave(){
     const trial=current.trial;stop();current=null;
     if(trial){GalaxyTable.exit();$('#cc-demo').focus({preventScroll:true})}
-    else{setSeed(newSeed());resetSetup()}
+    else{window.AllianceSetup?.clear();setSeed(newSeed());resetSetup()}
   }
   function refresh(s,silent=false){
     if(!current)return;
     stop();current.session=s;current.previewOpening=false;
+    if(s.teams){current.line=s.teams[s.winningTeam].name+' wins. '+Alliance.score(s.teams[s.winningTeam],s.live.vp,s.players);draw();return}
     current.line=F.recap(s)||current.summary;
     const score=F.judge(s);
     current.mood=score.hits===score.graded?'intrigued':'irritated';
@@ -83,7 +90,7 @@ window.CouncilChamber=(()=>{
     if(!silent&&councilVoiceEnabled&&$('#setupView').classList.contains('active'))play();
   }
   function portrait(r,i,s,holder){
-    const f=r.f,tint=GalaxyProfiles.of(f).tint,winner=s.status==='complete'&&s.winnerId===r.id;
+    const f=r.f,tint=GalaxyProfiles.of(f).tint,winner=s.teams?s.teams[s.winningTeam]?.seats.includes(i):s.status==='complete'&&s.winnerId===r.id;
     const fruit=holder&&councilNormalizeName(r.name)===councilNormalizeName(holder);
     const flags=[r.speaker?'Speaker':'',fruit?'Golden Banana':'',winner?'Winner':''].filter(Boolean);
     return `<button type="button" class="cc-seat ${winner?'cc-winner':''}" style="--ink:${tint};--seat:${i}" data-cc-seat="${i}">
@@ -132,9 +139,9 @@ window.CouncilChamber=(()=>{
   }
   function draw(){
     const {trial,rows,session:s,holder,line,mood}=current;
-    const done=s.status==='complete',{calls,hits,graded}=F.judge(s);
+    const done=s.status==='complete'||s.status==='alliance-complete',{calls,hits,graded}=F.judge(s);
     const present=holder&&rows.some(r=>councilNormalizeName(r.name)===councilNormalizeName(holder));
-    const caption=done?'Winner · '+s.winnerName+(s.winnerVp!=null?' · '+s.winnerVp+' VP':''):rows.length+' delegations · Draft complete';
+    const caption=done?'Winner · '+(s.teams?.[s.winningTeam]?.name||s.winnerName)+(s.winnerVp!=null?' · '+s.winnerVp+' VP':''):rows.length+' delegations · Draft complete';
     const stage=$('#stageScreen');
     stage.inert=false;
     stage.innerHTML=`<section class="cc-room" aria-label="Council chamber">
@@ -175,6 +182,7 @@ window.CouncilChamber=(()=>{
     if(!done)$('#cc-live').onclick=()=>LiveCouncil.start(current);
     $('#cc-read').onclick=play;
     $('#sessionCloseBtn').onclick=()=>{stop();if(trial)demoForm();else if(s.id)councilOpenSessionForm(s.id);else toast('Session unavailable on this device')};
+    if(current.teams)Protocol.chamber(current,stop,refresh);
     window.scrollTo?.(0,0);
   }
   $('#voiceBtn')?.addEventListener('click',()=>{if(current)stop()});

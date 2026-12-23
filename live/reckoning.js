@@ -10,6 +10,7 @@ window.GalacticReckoning=(()=>{
  function result(g,f){
    const s=sessionFor(g);
    if(!s)throw Error('No draft record on this device. Return to the Chamber.');
+   if(g.teams)return Protocol.complete(g,f,s);
    const winner=s.players.find(p=>p.faction===g.roster[f.winner].faction);
    if(!winner)throw Error('Review the draft roster before recording a winner.');
    const chamberResults={betrayal:f.betrayal,disaster:f.disaster};
@@ -36,30 +37,48 @@ window.GalacticReckoning=(()=>{
    }
    root.oncancel=e=>{e.preventDefault();if(stage)stage.pause();else if(!busy&&!g.finish)leave()};
    const error=msg=>{if(find('#rk-error'))find('#rk-error').textContent=msg};
-   function sheet(){
+   function sheet(revise=false){
+     busy=false;
+     if(revise){stage?.stop();stage=null}
+     const teams=g.teams?.map((t,i)=>'<option value="'+i+'">'+esc(t.name)+'</option>').join('');
      const seats=g.roster.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('');
      const aired=g.log.filter(e=>e.status==='aired'),waiting=g.log.filter(e=>['pending','queued'].includes(e.status)).length;
      const field=(id,title)=>'<label>'+title+'<select id="rk-'+id+'"><option value="">Unknown · skip</option><option value="none">Nobody</option>'+seats+'</select></label>';
      root.innerHTML='<div class="rk-wrap"><div class="rk-book"><small>'+label+' · Final scores</small><h1>The Galactic Reckoning</h1>'+
        '<p>Only aired reports qualify for awards. Confirm events separately to count them in the season.</p>'+
        '<div class="rk-scores">'+g.roster.map((p,i)=>'<label>'+esc(p.name)+'<input aria-label="'+esc(p.name)+' final VP" type="number" min="0" max="30" step="1" required value="'+g.vp[i]+'"> VP</label>').join('')+'</div>'+
-       '<div class="rk-fields"><label>Winner<select id="rk-winner"><option value="">Select winner</option>'+seats+'</select></label>'+field('betrayal','First betrayal')+field('disaster','Biggest disaster')+'</div>'+
+       '<div class="rk-fields"><label>Winner<select id="rk-winner"><option value="">Select winner</option>'+(teams||seats)+'</select></label>'+field('betrayal','First betrayal')+field('disaster','Biggest disaster')+'</div>'+
        (aired.length?'<details><summary>Confirm events for Archives · '+aired.length+' aired</summary>'+aired.map((e,i)=>'<label style="display:block"><input type="checkbox" data-confirm="'+i+'" '+(e.confirmed?'checked':'')+'> Round '+e.round+' · '+esc(CouncilIncidents.classify(e,g).claim)+'</label>').join('')+'</details>':'')+
        '<p>'+aired.length+' aired · '+waiting+' waiting. Opening the ballot ends reporting. '+(g.practice?'Rehearsal results are discarded.':'The preview saves this result in this browser only.')+'</p>'+
        '<p id="rk-error" role="alert"></p><nav>'+action('back','Back to table')+(g.practice&&!g.log.length?action('sample','Load sample game'):'')+action('skip','Skip voting')+action('open','Open phone voting ›',true)+'</nav></div></div>';
+     if(revise){
+       find('#rk-open').textContent='Apply correction';
+       find('#rk-skip').remove();find('#rk-sample')?.remove();
+       find('#rk-back').textContent='Cancel correction';
+       find('.rk-book h1').textContent='Correct result';
+       find('.rk-book details')?.remove();
+       find('.rk-fields + p').textContent='The ballot and all votes stay sealed.';
+       find('#rk-betrayal').parentElement.hidden=true;
+       find('#rk-disaster').parentElement.hidden=true;
+     }
      const first=aired.find(e=>e.kind===0);
      if(first)find('#rk-betrayal').value=first.seat;
      root.querySelectorAll('[data-confirm]').forEach(el=>el.onchange=()=>{aired[+el.dataset.confirm].confirmed=el.checked;save()});
      const inputs=Array.from(root.querySelectorAll('input[type=number]'));
+     const tracker=document.createElement('div');
+     if(g.teams)find('.rk-scores').after(tracker);
      function leader(){
-       const points=inputs.map(el=>el.valueAsNumber),leaders=A.winners(points);
+       const points=inputs.map(el=>el.valueAsNumber),leaders=g.teams?Alliance.leaders(g.teams,points):A.winners(points);
+       if(g.teams)tracker.innerHTML=Alliance.tracker(g.teams,points,g.roster);
        find('#rk-winner').value=leaders.length===1?leaders[0]:'';
      }
      leader();inputs.forEach(el=>el.oninput=leader);
-     on('back',()=>leave());
+     if(revise)find('#rk-winner').value=g.finish.winner;
+     on('back',()=>revise?ready():leave());
      on('sample',()=>{
        sample=true;
        inputs.forEach((el,i)=>el.value=[9,10,6,7,8,5,8,6][i]);
+       if(g.teams)g.teams[0].seats.forEach((j,k)=>inputs[j].value=k?10:14);
        leader();find('#rk-betrayal').value='1';find('#rk-disaster').value='0';
        find('#rk-sample').disabled=true;
        find('.rk-fields + p').textContent='Rehearsal only · The sample is discarded after the ceremony.';
@@ -70,13 +89,28 @@ window.GalacticReckoning=(()=>{
        const points=inputs.map(i=>i.valueAsNumber),winner=find('#rk-winner').value;
        if(!inputs.every(i=>i.reportValidity()))return;
        if(winner==='')return error('Choose the winner, including any tiebreak.');
-       if(points[+winner]<Math.max(...points)&&!confirmedOnPhone&&!confirm('The selected winner has fewer points than the leader. Confirm this result?'))return;
+       const d=g.teams&&Alliance.decision(g.teams,points,winner);
+       if(d?.error)return error(d.error);
+       if(d&&!confirmedOnPhone&&!confirm(Protocol.message(d,points,g.roster)))return;
+       if(!g.teams&&points[+winner]<Math.max(...points)&&!confirmedOnPhone&&!confirm('The selected winner has fewer points than the leader. Confirm this result?'))return;
+       if(revise){
+         try{
+           const f={...g.finish,winner:+winner,override:d.house};
+           if(f.saved&&!g.practice){
+             const s=sessionFor(g);
+             if(s.winningTeam!==g.finish.winner||s.live.vp.some((v,i)=>v!==g.vp[i]))throw Error('Result changed. Check the Archives.');
+             Protocol.save(s,Alliance.record(s,s.teams,points,winner,d.house,Date.now()));
+           }
+           g.finish=f;g.vp=points;save();ready();
+         }catch(e){error(e.message)}
+         return;
+       }
        if(!skip&&!g.form)return error('Phone reporting is still connecting. Try again in a moment.');
        if(!sessionFor(g))return error('Draft record unavailable on this device.');
        const actual=id=>{const v=find('#rk-'+id).value;return v===''||v==='none'?v:g.roster[+v].faction};
        busy=true;error(skip?'Preparing the ceremony…':'Opening voting…');
        root.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);
-       const f={winner:+winner,disaster:actual('disaster'),betrayal:actual('betrayal'),time:Date.now(),turnout:0,counts:[],skip};
+       const f={winner:+winner,...(d?{override:d.house}:{}),disaster:actual('disaster'),betrayal:actual('betrayal'),time:Date.now(),turnout:0,counts:[],skip};
        try{
          const data=skip?null:await bridge.request('openVote');
          if(data&&!data.ballot)throw Error();
@@ -102,7 +136,7 @@ window.GalacticReckoning=(()=>{
        }
      }
      on('open',()=>begin(false));on('skip',()=>begin(true));
-     for(const key of ['open','skip'])find('#rk-'+key).beginFromHost=approved=>begin(key==='skip',approved);
+     for(const key of revise?['open']:['open','skip'])find('#rk-'+key).beginFromHost=approved=>begin(key==='skip',approved);
    }
    function vote(initial){
      const f=g.finish,link=g.form+'#'+g.room;
@@ -154,9 +188,10 @@ window.GalacticReckoning=(()=>{
      clearInterval(monitor);clearInterval(clock);++ticket;busy=false;
      const f=g.finish;
      root.innerHTML='<div class="rk-wrap"><div class="rk-ready">'+icon(8)+'<small>'+label+' · '+(f.skip?'No ballot':f.turnout+(f.turnout===1?' ballot sealed':' ballots sealed'))+'</small>'+
-       '<div class="rk-winner-banner"><small>Victor of the galaxy</small><h1>'+esc(g.roster[f.winner].name)+'</h1><p>'+esc(g.roster[f.winner].faction)+' · '+g.vp[f.winner]+' VP · '+A.honours(g,f).length+' awards</p></div>'+
+       '<div class="rk-winner-banner"><small>Victor of the galaxy</small><h1>'+esc(g.teams?.[f.winner]?.name||g.roster[f.winner].name)+'</h1><p>'+(g.teams?esc(Alliance.score(g.teams[f.winner],g.vp,g.roster)):esc(g.roster[f.winner].faction)+' · '+g.vp[f.winner]+' VP')+' · '+A.honours(g,f).length+' awards</p></div>'+
        '<p>'+(g.practice?'Practice only. Nothing goes on your permanent record.':'Starting the ceremony records the winner and awards in Galactic Archives.')+'</p>'+
-       '<p id="rk-error" role="alert"></p><nav>'+action('return','Exit ceremony')+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
+       '<p id="rk-error" role="alert"></p><nav>'+action('return','Exit ceremony')+(g.teams?action('correct','Correct result'):'')+action('play',f.saved?'Replay ceremony':'Start ceremony ›',true)+'</nav></div></div>';
+     on('correct',()=>sheet(true));
      on('return',()=>{
        if(!f.saved&&!confirm('Exit without recording a winner? The table will close and this ballot will be discarded.'))return;
        bridge.request('close').catch(()=>{});
@@ -169,8 +204,9 @@ window.GalacticReckoning=(()=>{
          const s=result(g,f);
          if(!s)throw Error('Could not record the result.');
          const show=A.build(g,f,s);
+         if(g.teams)show.correct=()=>sheet(true);
          f.saved=true;g.honours=show.awards;save();
-         try{show.chronicles=window.GalacticChronicles?.endgame(g,s)}catch{ /* The ceremony can run offline. */ }
+         try{if(!g.teams)show.chronicles=window.GalacticChronicles?.endgame(g,s)}catch{ /* The ceremony can run offline. */ }
          bridge.request('close').catch(()=>{});
          stage=ReckoningShow.play(root,g,show,()=>leave(s));
        }catch(e){busy=false;error(e.message)}

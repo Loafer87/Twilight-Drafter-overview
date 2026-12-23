@@ -1,5 +1,5 @@
 function syncLaunchSetup(){const shown=Number($('#playerCount')?.textContent),inputs=[...document.querySelectorAll('#names [data-name]')];if(Number.isFinite(shown))state.players=Math.max(2,Math.min(8,Math.round(shown)));state.names=Array.from({length:state.players},(_,i)=>String(inputs[i]?.value??state.names[i]??'').trim());state.names.length=state.players;saveNames();$('#playerCount').textContent=state.players;if(inputs.length!==state.players)renderNames();return state.players}
-function validateStart(){const available=expFactions().length,need=state.perPlayer+state.players-1;if(need>available){toast(`Need at least ${need} factions • only ${available} enabled`);return false}return true}
+function validateStart(){if(window.AllianceSetup&&!AllianceSetup.lock())return false;const available=expFactions().length,need=state.perPlayer+state.players-1;if(need>available){toast(`Need at least ${need} factions • only ${available} enabled`);return false}return true}
 // Kevin's optional mix uses the existing shuffled order. No extra RNG calls.
 const SafetyNet=(()=>{
   const isExpansion=f=>f.exp==='pok'||f.exp==='te';
@@ -61,7 +61,7 @@ function renderPick(){
   state.phase='pick';
   const a=state.assignments[state.current];
   if(!a){renderFinal();return}
-  dealFactionOptions(a);
+  dealFactionOptions(a);window.AllianceSetup?.checkpoint();
   const stage=$('#stageScreen');
   if(window.GalaxyTable)GalaxyTable.draw(stage,a);
   else stage.innerHTML=councilStrip()+'<div class="faction-grid">'+a.options.map(f=>factionCard(f)).join('')+'</div><button id="archiveBtn">Faction Archive</button><button id="confirmBtn" disabled>Lock in faction</button><button id="undoBtn" disabled>Collins Mulligan</button>';
@@ -96,7 +96,7 @@ function confirmSelection(){
     const interruption=!trial&&window.CouncilPersonality.live?.incident(intel.ctx.player,intel.ctx.pickNumber,state.players);
     const advance=()=>{
       if(state.assignments[state.current]!==a||a.chosen!==f)return;
-      state.current++;
+      state.current++;window.AllianceSetup?.checkpoint();
       if(chamber)CouncilChamber.show(chamber,verdict);
       else if(isFinal&&trial)GalaxyTable.exit();else if(isFinal)renderFinal();else renderPick();
     };
