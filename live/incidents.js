@@ -79,7 +79,7 @@ window.CouncilIncidents=(()=>{
       if(item.number<=g.after)continue;
       g.after=item.number;
       const entry={...item,round:g.round,status:holds(g,item)?'pending':'queued'};
-      const code=g.teams&&/^#([1-6])(?:\s|$)/.exec(item.note||'');
+      const code=g.teams&&item.kind!==7&&/^#([1-6])(?:\s|$)/.exec(item.note||'');
       if(code){
         const t=Alliance.teamAt(g.teams,entry.seat);
         if(t){entry.kind=11+Number(code[1]);entry.other=t.seats.find(i=>i!==entry.seat)}

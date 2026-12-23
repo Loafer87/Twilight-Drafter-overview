@@ -68,3 +68,12 @@ test('every official roster entry has a commander, community entries make no cla
  assert.equal(vm.runInContext('factions.filter(f=>AllianceIntel.card(f)).length',c),30);
  assert.equal(vm.runInContext('factions.filter(f=>f.exp==="ds").some(f=>AllianceIntel.card(f))',c),false);
 });
+
+test('alliance reports do not bypass the protected emergency queue or alter standard reporting',()=>{
+ const s=fixture(4),room={teams:s.teams,roster:s.players,round:1,after:0,fullChaos:true,log:[]};
+ I.merge(room,[{number:1,seat:0,kind:7,note:'#1'}]);
+ assert.equal(room.log[0].status,'pending');assert.equal(room.log[0].kind,7);
+ delete room.teams;
+ I.merge(room,[{number:2,seat:1,kind:4,note:'#1'}]);
+ assert.equal(room.log[1].kind,4);
+});

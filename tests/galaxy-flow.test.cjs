@@ -346,3 +346,18 @@ for(const n of [4,6,8])test('Alliance '+n+' · full individual draft with a demo
   assert.ok(run('councilCurrentSession().teams.every((t,i)=>t.seats.every(k=>Math.floor(state.picks[k].playerIdx/2)===i))'));
   assert.equal(run('councilCompleteSession(state.councilSessionId,{winnerId:councilCurrentSession().players[0].profileId})'),null);
 });
+
+test('alliance archive writer is idempotent and leaves solo wins, Banana and private images alone',()=>{
+ const {run}=rig(['Alpha','Beta','Gamma','Delta']);
+ for(const name of ['archives/ledger','alliance/model','alliance/intel','alliance/protocol'])run(fs.readFileSync(path.join(__dirname,'..',name+'.js'),'utf8'));
+ run('state.names=["Alpha","Beta","Gamma","Delta"];state.players=4;state.speakerOrder=[2,0,1,3];state.assignments=state.speakerOrder.map(playerIdx=>({playerIdx}));state.alliance={teams:[{name:"A",seats:[0,1],color:"#112233",logo:"PRIVATE"},{name:"B",seats:[2,3],color:"#abcdef"}]};councilStartSession()');
+ run('const book8=councilLoadStore(),s8=councilCurrentSession(book8);s8.players.forEach((p,i)=>p.faction="F"+i);councilSaveStore(book8);const meta8=JSON.stringify(book8.meta),g8={teams:s8.teams,roster:s8.players,vp:[0,14,10,1]},f8={winner:0,time:42}');
+ assert.equal(run('Protocol.complete(g8,f8,s8).winningTeam'),0);
+ assert.equal(run('Protocol.complete(g8,f8,councilCurrentSession()).completedAt'),42);
+ assert.equal(run('councilLoadStore().sessions.filter(s=>s.status==="alliance-complete").length'),1);
+ assert.equal(run('JSON.stringify(councilLoadStore().meta)'),run('meta8'));
+ assert.equal(run('JSON.stringify(councilLoadStore()).includes("PRIVATE")'),false);
+ assert.equal(run('CrewLedger.build(councilLoadStore()).games.length'),0);
+ assert.throws(()=>run('Protocol.save(s8,s8)'),/changed/);
+});
+

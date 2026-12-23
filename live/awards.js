@@ -78,7 +78,7 @@ window.ReckoningAwards=(()=>{
   if(!g.teams&&grades.graded)slides.push({type:'predictions',kicker:'Office of inconvenient evidence',title:grades.hits+' of '+grades.graded+' correct',grades:grades.calls,line:ChamberForecasts.recap(session)});
   for(const a of awards)slides.push({...a,type:'award',kicker:a.category,detail:a.seats.map(i=>g.roster[i].name).join(' & '),mood:'intrigued'});
   g.roster.forEach((p,i)=>{
-   const logs=aired.filter(e=>e.seat===i),rank=1+g.vp.filter(v=>v>g.vp[i]).length;
+   const logs=aired.filter(e=>e.seat===i||(g.teams&&e.kind>=12&&e.other===i)),rank=1+g.vp.filter(v=>v>g.vp[i]).length;
    const wins=awards.filter(a=>a.seats.includes(i)),last=logs.at(-1),score=g.vp[i],winner=g.teams?g.teams[finish.winner].seats.includes(i):i===finish.winner;
    const title=wins[0]?.title||(winner?'Sovereign elect':logs.length?'Person of interest':p.speaker?'Presiding officer':'Clean file');
    const facts=[score+' VP',winner?'Winner':(g.vp.filter(v=>v===score).length>1?'Tied ':'')+'Rank '+rank,logs.length+' aired',wins.length+(wins.length===1?' honour':' honours')];

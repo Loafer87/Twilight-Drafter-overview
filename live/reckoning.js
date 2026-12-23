@@ -52,7 +52,7 @@ window.GalacticReckoning=(()=>{
        '<p>'+aired.length+' aired · '+waiting+' waiting. Opening the ballot ends reporting. '+(g.practice?'Rehearsal results are discarded.':'The preview saves this result in this browser only.')+'</p>'+
        '<p id="rk-error" role="alert"></p><nav>'+action('back','Back to table')+(g.practice&&!g.log.length?action('sample','Load sample game'):'')+action('skip','Skip voting')+action('open','Open phone voting ›',true)+'</nav></div></div>';
      if(revise){
-       find('#rk-open').textContent='Apply correction';
+       find('#rk-open').dataset.revise='1';find('#rk-open').textContent='Apply correction';
        find('#rk-skip').remove();find('#rk-sample')?.remove();
        find('#rk-back').textContent='Cancel correction';
        find('.rk-book h1').textContent='Correct result';

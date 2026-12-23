@@ -105,7 +105,7 @@
       'Delegates, remove your hats. The sacred curve approaches. All rise.',
       'There is one authority even I must answer to. All rise.'])},
       {gold:true,tag:'Order of the Golden Banana',title:holder||'Vacant Throne',prefix,suffix,
-        sub:champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
+        sub:state.alliance?'Alliance game · Host controls succession':champion?'Title on the line':holder?'Holder absent  ·  Title protected':'No holder recorded',
         line:prefix+toast+suffix});
     if(fruitOnly)return scenes;
     const incident=window.CrewLedger?.callback(seats,recorded,host)||window.ChamberForecasts?.callback(seats,recorded)||callback(file,host);
@@ -139,7 +139,7 @@
     const champion=file.seats.find(s=>s.champion);
     const brief=scene.gold?[
       'Write ONLY a fresh, absurdly reverent 12 to 20 word toast about a ceremonial golden banana. The announcer handles names, titles, attendance, streaks and the command to stand. Never repeat them. No greeting, seating orders, names, scores or factual claims.',
-      champion?'Celebrate the sacred fruit. The holder is defending it against '+(file.seats.length-1)+' challengers. Their previous faction was '+(champion.h.lastGame?.faction||'unknown')+'. Their recorded win streak is '+(champion.h.winStreak||0)+'. Use one image from this context without repeating the facts.':
+      state.alliance?'Joke about the sacred fruit enjoying diplomatic immunity in an alliance game.':champion?'Celebrate the sacred fruit. The holder is defending it against '+(file.seats.length-1)+' challengers. Their previous faction was '+(champion.h.lastGame?.faction||'unknown')+'. Their recorded win streak is '+(champion.h.winStreak||0)+'. Use one image from this context without repeating the facts.':
         file.holder?'The holder is absent. The fruit cannot change hands. Joke about its diplomatic protection.':'There is no holder. Praise the vacant throne.'
     ]:[
       host.opening[3],

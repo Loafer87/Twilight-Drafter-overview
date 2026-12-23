@@ -32,7 +32,7 @@ window.AllianceSetup=(()=>{
      box.innerHTML='<p id="ap-status" role="status"></p><div class="ap-actions">'+A.sizes.map(c=>'<button data-size="'+c+'">'+c+' players</button>').join('')+'</div>';status();return;
    }
    if(teams.length!==n/2)teams=pairs(n);
-   box.innerHTML='<div class="ap-actions"><strong>Alliance command</strong><button data-action="shuffle">Shuffle teams</button><button data-action="preview">Preview face-off</button><button data-action="rehearse">Rehearse alliance game</button><button data-action="rules">Rules</button></div>'+
+   box.innerHTML='<div class="ap-actions"><strong>Alliance command</strong><button data-action="shuffle">Shuffle teams</button><button data-action="preview">Preview face-off</button>'+(n>4?'<button data-action="versus">4-player VS demo</button>':'')+'<button data-action="rehearse">Rehearse alliance game</button><button data-action="rules">Rules</button></div>'+
    '<div class="ap-formation">'+teams.map((t,i)=>`<section style="--team:${A.colour(t.color)}">
      <div class="ap-identity"><input aria-label="Alliance ${i+1} colour" type="color" data-color="${i}" value="${A.colour(t.color)}">
      <input aria-label="Alliance ${i+1} name" maxlength="32" data-team="${i}" value="${esc(t.name)}"></div>
@@ -89,10 +89,12 @@ window.AllianceSetup=(()=>{
      teams.forEach((team,i)=>team.seats=order.slice(i*2,i*2+2));display();return;
    }
    if(!action||!lock())return;
-   if(action==='preview'){
+   if(action==='preview'||action==='versus'){
      const pool=shuffle(expFactions(),rngFrom(state.seed+'|faceoff'));
      if(pool.length<state.players)return toast('Enable enough factions to preview the table.');
-     Protocol.reveal(state.alliance.teams,names().map((name,i)=>({name,faction:pool[i].name,photo:portraits[i]})),{practice:true,exit:'Return to setup'});
+     // The VS demo uses the first two configured pairs without changing the table.
+     const preview=action==='versus'?state.alliance.teams.slice(0,2):state.alliance.teams;
+     Protocol.reveal(preview,names().map((name,i)=>({name,faction:pool[i].name,photo:portraits[i]})),{practice:true,exit:'Return to setup'});
    }
    if(action==='rehearse')$('#cc-demo').click();
  };
@@ -118,10 +120,11 @@ window.AllianceSetup=(()=>{
    if(i!=null){delete portraits[i];display()}
  });
  window.addEventListener('pagehide',()=>{if(enabled)saveForm()});
- function checkpoint(){
+ function checkpoint(locked=false){
    if(!state.alliance||state.rehearsing||!state.councilSessionId)return;
    const data={};
    for(const k of ['players','perPlayer','names','seed','speakerOrder','assignments','current','factionDeck','picks','safetyNet','councilSessionId','alliance'])data[k]=state[k];
+   if(locked)data.current=state.picks.length;
    data.exp=[...state.exp];data.mulligan=CouncilMulligan.snapshot();
    try{sessionStorage.setItem(key,JSON.stringify(data))}catch{toast('Draft recovery unavailable. Keep this tab open.')}
  }
@@ -135,10 +138,13 @@ window.AllianceSetup=(()=>{
        updateCounts();
      }
      const saved=JSON.parse(sessionStorage.getItem(key));
-     if(saved&&councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
+     if(saved&&!A.error(saved.alliance?.teams,saved.players)&&councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
        const btn=$('#ap-resume');btn.hidden=false;
        btn.onclick=()=>{
          const {mulligan,exp,...draft}=saved;
+         if(!councilLoadStore().sessions.some(s=>s.id===saved.councilSessionId&&s.status==='drafted')){
+           clear();toast('This game has already ended or moved. Check the Archives.');return;
+         }
          Object.assign(state,draft,{exp:new Set(exp),phase:'pick',selected:null});
          enabled=true;teams=state.alliance.teams;portraits=state.alliance.portraits;
          setSeed(state.seed);CouncilPersonality.start();CouncilMulligan.restore(mulligan);
@@ -150,5 +156,6 @@ window.AllianceSetup=(()=>{
    display();
  }
  restoreForm();
+ if(!enabled&&new URLSearchParams(location.search).get('alliance')==='1')mode.querySelector('[data-mode=alliance]').click();
  return {lock,checkpoint,clear,active:()=>enabled};
 })();

@@ -64,7 +64,7 @@ window.Alliance=(()=>{
  function record(s,teams,vp,index,override,now){
    const d=decision(teams,vp,index);
    if(d.error||d.house&&!override)throw Error(d.error||'Confirm the house ruling.');
-   if(!s.teams||s.players.length!==vp.length||!s.players.every(p=>p.faction)||new Set(s.players.map(p=>p.faction)).size!==vp.length||
+   if(!s.teams||s.players.length!==vp.length||new Set(s.players.map(p=>p.profileId)).size!==vp.length||!s.players.every(p=>p.faction)||new Set(s.players.map(p=>p.faction)).size!==vp.length||
       JSON.stringify(s.teams.map(t=>t.seats))!==JSON.stringify(teams.map(t=>t.seats)))throw Error('Roster changed. Check the archive.');
    return {...s,teams,status:'alliance-complete',winningTeam:+index,house:d.house,completedAt:s.completedAt||now,
      winnerId:null,winnerName:null,winnerVp:null,live:{...s.live,vp:vp.slice()}};

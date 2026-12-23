@@ -13,7 +13,7 @@ function councilLocalOpening(ctx){
   const achievements=ctx.players.flatMap(p=>(p.history.achievements||[]).map(a=>`${p.name}: ${a.title}`));
   const record=achievements.length?` Recorded honors include ${achievements.slice(0,2).join(' and ')}.`:'';
   const champion=ctx.players.find(p=>p.history.winStreak>0),wins=champion?` ${champion.name} enters with a personal recorded win streak of ${champion.history.winStreak}; confidence containment protocols have failed.`:'';
-  const banana=ctx.bananaHolder?(ctx.bananaAtStake?` The Golden Banana is physically present via ${ctx.bananaHolder.name}. It is therefore legally vulnerable tonight.`:` The Golden Banana remains with ${ctx.bananaHolder.name}, who is not seated; tonight's winner may take a win, but not the fruit.`):' No Golden Banana holder is currently registered.';
+  const banana=state.alliance?' The Golden Banana is under diplomatic protection during alliance play.':ctx.bananaHolder?(ctx.bananaAtStake?` The Golden Banana is physically present via ${ctx.bananaHolder.name}. It is therefore legally vulnerable tonight.`:` The Golden Banana remains with ${ctx.bananaHolder.name}, who is not seated; tonight's winner may take a win, but not the fruit.`):' No Golden Banana holder is currently registered.';
   return `${ctx.totalPlayers} delegations detected. ${ctx.speaker} has acquired the Speaker token and therefore a medically inadvisable amount of confidence.\n\n${veterans}${record}${wins}${banana} Faction selection may now begin; future regret has been pre-authorized.`;
 }
 function prepareCouncilOpening(){

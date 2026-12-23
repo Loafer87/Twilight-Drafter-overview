@@ -103,3 +103,41 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 }
 @media(prefers-reduced-motion:reduce){.ap-theatre *{animation:none!important}}
 
+
+/* Arcade standoff. Each colour is still independent of its faction border. */
+.ap-arena article{container-type:inline-size}
+.ap-arena article header{height:auto;min-height:clamp(56px,9vh,140px);padding:.3em .75em}
+.ap-arena article h2{margin:0;overflow:visible;max-height:none;font-size:clamp(16px,calc(106cqw / var(--letters)),min(3.3vw,6.1vh));line-height:1.2;text-wrap:balance}
+.ap-arena .ap-avatar{flex:none}
+.ap-arena.n4 article header{min-height:5vh}
+.ap-arena.n4 article h2{font-size:clamp(16px,calc(98cqw / var(--letters)),3.8vh)}
+.ap-versus main{overflow:clip;overflow-clip-margin:1.5vw}
+.ap-versus .ap-arena article{border-top:6px solid var(--team);box-shadow:0 -8px 40px color-mix(in srgb,var(--team) 18%,transparent)}
+.ap-versus .ap-arena header{background:linear-gradient(100deg,color-mix(in srgb,var(--team) 36%,#060918),#080d18de)}
+.ap-versus .ap-arena article:nth-child(2) header{background:linear-gradient(-100deg,color-mix(in srgb,var(--team) 36%,#060918),#080d18de)}
+.ap-versus .ap-wings:before{content:'';position:absolute;bottom:0;left:0;right:0;height:10px;background:repeating-linear-gradient(110deg,transparent 0 4.5%,#050813 4.5% 5%),var(--team);transform-origin:left;animation:ap-power .82s .5s backwards}
+.ap-versus article:nth-child(2) .ap-wings:before{transform-origin:right}
+.ap-versus .ap-fighter{margin-bottom:14px}
+.ap-versus .ap-arena>b{z-index:2;pointer-events:none}
+.ap-burst{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.ap-burst::before{content:'';position:absolute;inset:0;background:linear-gradient(103deg,transparent 47%,#ff7925aa 49.7%,#ffefce 50%,#ff8b18cc 50.3%,transparent 53%);animation:ap-blaze .47s .64s both}
+.ap-burst i{position:absolute;left:50%;top:55%;width:6vw;height:3px;opacity:0;background:linear-gradient(90deg,transparent,#ffab31,white);box-shadow:0 0 9px #ffa439;animation:ap-spark 1s .72s ease-out}
+.ap-codes{margin-top:.6em;font-size:.83em;line-height:1.45;text-align:left}
+.ap-command label{display:flex;flex-direction:column;gap:.35em;margin:1em 0}
+.ap-command input[type=color]{width:100%!important}
+.ap-command input:not([type=color]){width:100%;cursor:text}
+.ap-command form button{min-height:48px}
+.ap-command [role=alert]{color:#ffae89}
+.ap-codes summary{cursor:pointer;color:#ffdf9a;text-align:center}
+.ap-codes[open]{padding:.8em;background:#050814e6}
+@keyframes ap-spark{0%{transform:rotate(var(--angle)) translateX(0) scaleX(.1);opacity:0}24%{opacity:1}100%{transform:rotate(var(--angle)) translateX(var(--range)) scaleX(.6);opacity:0}}
+@keyframes ap-power{from{transform:scaleX(0)}}
+@keyframes ap-blaze{0%{opacity:0;transform:translateY(-100%)}60%{opacity:1}100%{opacity:.5;transform:none}}
+@media(max-width:920px){
+ .ap-arena.n2 article header{flex-direction:column;gap:.2em;min-height:90px}
+ .ap-arena.n2 article h2{font-size:clamp(15px,calc(125cqw / var(--letters)),4.1vw)}
+ .ap-versus .ap-fighter{margin-bottom:0}
+ .ap-versus .ap-wings:before{display:none}
+ .ap-arena article h2{font-size:clamp(18px,calc(100cqw / var(--letters)),4vh)}
+}
+@media(prefers-reduced-motion:reduce){.ap-theatre *::before,.ap-theatre *::after{animation:none!important}}

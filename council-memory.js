@@ -111,7 +111,7 @@ function councilSetBananaHolder(profileId){
 }
 function councilBananaPreviewForSession(session,store=councilLoadStore()){
   const holder=councilBananaHolder(store),seated=Boolean(holder&&(session?.players||[]).some(p=>p.profileId===holder.id));
-  return{holder,seated,atStake:Boolean(holder&&seated)};
+  return{holder,seated,atStake:Boolean(!session?.teams&&holder&&seated)};
 }
 function councilDeleteSession(sessionId){
   const store=councilLoadStore(),session=(store.sessions||[]).find(s=>s.id===sessionId);if(!session)return null;

@@ -121,8 +121,10 @@
    }).join(''))).join('')+'</div>'+info('Records use completed games from Season 1. Missing scores are excluded. Equal leaders share the record.');
  }
  function vault(p){
+   const teamAwards=book.sessions.filter(s=>s.status==='alliance-complete').flatMap(s=>
+     (s.live?.honours||[]).filter(a=>a.seats.some(j=>s.players[j].profileId===p.id)).map(a=>({...a,category:'Alliance · '+a.category})));
    return '<small>Achievement vault · '+p.vault.filter(v=>v.earned).length+' / '+p.vault.length+'</small><h2>'+esc(p.name)+'</h2><div class="ca-vault">'+p.vault.map((v,i)=>'<article class="'+(v.earned?'earned':'locked')+'">'+GalacticReckoning.icon([8,7,3,1,6,0,5,8,4][i])+'<small>'+v.rarity+' · '+(v.earned?'Earned':'Locked')+'</small><h3>'+v.title+'</h3>'+info(v.hint)+'</article>').join('')+'</div>'+
-     wrap('Ceremony honours & draft achievements',[...p.awards,...p.badges].map(a=>row(esc(a.title),esc(a.category||'Achievement'))).join('')||info('Nothing filed yet.'));
+     wrap('Ceremony honours & draft achievements',[...p.awards,...p.badges,...teamAwards].map(a=>row(esc(a.title),esc(a.category||'Achievement'))).join('')||info('Nothing filed yet.'));
  }
  function syncPanel(){
    const s=C.stateOf(),backup=button('export','Export season JSON');

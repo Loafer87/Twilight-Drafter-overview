@@ -88,6 +88,7 @@ function confirmSelection(){
     a.chosen=f;
     state.picks.push({playerIdx:a.playerIdx,pos:a.pos,speaker:Boolean(a.speaker),faction:f,memoryId,deckBeforeConfirm});
     recycleRejectedOptions(a,f,state.picks.length);state.selected=null;
+    if(state.alliance)window.AllianceSetup?.checkpoint(true);
     const isFinal=state.current>=state.players-1;
     // Prepare the closing speech while the last faction appears. Only file
     // the predictions once the final player's appeal window has closed.

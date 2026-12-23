@@ -11,7 +11,7 @@ window.AllianceIntel=(()=>{
  ['Sai Seravus','After movement, each capacity ship that crossed a wormhole can receive a reserve fighter if space remains in the active system.','Leave capacity for reinforcements','Threaten remote approaches','Defend the return route'],
  ['2RAM','Planetary Shield units cannot stop your bombardment.','Save for dreadnoughts','Soften defended landing sites','Do not forget the troops needed to claim them'],
  ["S’ula Mentarion",'Winning space combat lets you demand a promissory note of the opponent’s choice from their hand.','Leverage opponents’ trading','Pressure exposed ships','Pick fights you can afford to finish'],
- ['M’aban','You may inspect neighboring hands of promissory notes and both ends of the agenda deck.','Protect fighter production','Use initiative to secure an opening','Do not outrun capacity'],
+ ['M’aban Ω','You may inspect neighboring hands of promissory notes and both ends of the agenda deck.','Protect fighter production','Use initiative to secure an opening','Do not outrun capacity'],
  ['Nekro Acidos','After gaining a technology, you may draw an action card.','Plan around combat access to technology','Target useful enemy fleets','An isolated start can leave you behind'],
  ["G’hom Sek’kus",'When committing, take up to one ground force per planet in the active system and eligible adjacent systems without your tokens.','Invest in infantry','Stage invasions on neighboring planets','Check adjacent command tokens first'],
  ['Agnlan Oln','After rolling for a unit ability, you may reroll any of those dice.','Plan the research budget early','Exploit unit abilities','Protect vulnerable early fleets'],
@@ -36,7 +36,8 @@ window.AllianceIntel=(()=>{
  const rules='https://images-cdn.fantasyflightgames.com/filer_public/ca/e7/cae7706f-cdb5-4ee1-a20c-7f76a13d135c/te_rulebook_web.pdf#page=13';
  const quick=[
  ['Setup','Take your partner’s Alliance reference. With Prophecy of Kings, purge the Alliance note and unlock commanders immediately. A Mahact ally contributes a reinforcement token to Mahact’s fleet pool.'],
- ['Movement','Share systems and land on allied planets without combat or changing ownership. Join an allied activation by placing your own tactic token there.'],
+ ['Movement','Share systems and land on allied planets without combat or changing ownership. Join a simultaneous tactical action when your partner activates a system by placing your own tactic token there.'],
+ ['Abilities','Agents can target allies. For game effects, allied units are neither yours nor another player’s. Activating a system containing allied units, planets or tokens does not trigger abilities keyed to another player’s presence.'],
  ['Capacity','With permission, use capacity to carry, support and commit allied fighters and ground forces.'],
  ['Combat','Combine eligible combat and unit ability rolls. Agree which units take incoming hits. The active player settles disagreements. Your unit abilities do not affect your ally.'],
  ['Deals','Commodities stay commodities between allies. You can receive each other’s promissory notes but cannot play them.'],

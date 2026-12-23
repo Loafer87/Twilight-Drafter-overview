@@ -30,7 +30,7 @@
       button('−',act(-1),'','Decrease '+key,n<=(i==='round'?1:0))+'<strong>'+esc(n)+'</strong>'+
       button('+',act(1),'','Increase '+key,n>=(i==='round'?99:30))+'</div></div>';
   }
-  const roster=()=>s.players.map((p,i)=>step(i,s.final?s.final[i]:p.vp,p.name,p.faction,p.tint)).join('');
+  const roster=()=>s.players.map((p,i)=>step(i,s.final?s.final[i]:p.vp,p.name,s.teams?Alliance.teamAt(s.teams,i).name+' · '+p.faction:p.faction,p.tint)).join('');
   const options=(label,key,items)=>'<label>'+label+'<select data-key="'+key+'">'+items.map(([value,text])=>
     '<option value="'+value+'" '+(String(value)===String(s[key])?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
   function reports(){
@@ -93,7 +93,7 @@
     if(!s.teams)return '';
     const score=Alliance.tracker(s.teams,s.players.map(p=>p.vp),s.players);
     return score+'<section><small>Alliance command</small><div class="buttons">'+
-     button('Replay face-off',{op:'alliance',key:'replay'},'','',!!s.air)+button('Battle cry',{op:'pad',key:'duel'},'','',!!s.air)+'</div>'+
+     button('Replay face-off',{op:'alliance',key:'replay'},'','',!!s.air)+button('Battle cry',{op:'pad',key:'duel'},'','',!!s.air||!s.fxVolume)+'</div>'+
      s.teams.map((t,i)=>'<h3>'+esc(t.name)+'</h3><div class="buttons">'+button('Edit identity',{op:'alliance',key:'edit',i,before:t.name})+
       button('File grievance',{op:'alliance',key:'file',i,before:t.name})+'</div>').join('')+'</section>';
   }
@@ -113,6 +113,31 @@
   const crown='<svg class="victor-mark" aria-hidden="true" viewBox="0 0 28 24"><path d="M3 6l5 5 6-8 6 8 5-5-3 12H6zM7 21h14"/></svg>';
   const review=document.createElement('dialog');
   review.id='decision';review.setAttribute('aria-labelledby','decision-title');document.body.append(review);
+  function teamForm(c){
+    const t=s.teams[c.i],edit=c.key==='edit',panel=document.createElement('dialog');
+    const pair=t.seats.map(i=>s.players[i].name).join(' & ');
+    panel.className='ap-box ap-command';
+    panel.innerHTML='<form><small>'+esc(pair)+'</small><h2>'+esc(t.name)+'</h2>'+
+      (edit?'<label>Team name<input name="identity" required maxlength="32" value="'+esc(t.name)+'"></label>'+
+       '<label>Colour<input type="color" name="color" value="'+Alliance.colour(t.color)+'"></label>':
+       '<label>Grievance<select required name="offence"><option value="">Choose an offence</option>'+
+       Alliance.categories.map(([title],j)=>'<option value="'+j+'">'+esc(title)+'</option>').join('')+'</select></label>')+
+      '<p role="alert"></p><button class="primary">'+(edit?'Save identity':'File grievance')+'</button> <button type="button">Cancel</button></form>';
+    panel.querySelector('button[type=button]').onclick=()=>panel.close();
+    panel.onclose=()=>panel.remove();
+    panel.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      if(dead||pending||s.phase!=='live'||s.teams?.[c.i]?.name!==c.before||s.teams[c.i].color!==t.color){panel.close();return}
+      const data=new FormData(e.target);
+      if(edit){
+        const name=data.get('identity').trim(),color=data.get('color');
+        const error=Alliance.error(s.teams.map((x,i)=>i===c.i?{...x,name,color}:x),s.players.length);
+        if(error){panel.querySelector('[role=alert]').textContent=error;return}
+        panel.close();sync({...c,name,color,prior:t.color});
+      }else{panel.close();sync({...c,case:Number(data.get('offence'))})}
+    };
+    document.body.append(panel);panel.showModal();
+  }
   function confirmWinner(command){
     const r=CouncilResult.inspect(s),vote=command.key==='open';
     if(r.error)return;
@@ -178,7 +203,7 @@
     get('#table').textContent=(s.practice?'Rehearsal':'Live')+' · '+s.table;
   }
   function end(){
-    dead=true;clearTimeout(timer);version++;if(review.open)review.close();
+    dead=true;get('.ap-command')?.close();clearTimeout(timer);version++;if(review.open)review.close();
     try{sessionStorage.removeItem(store)}catch{}
     status.textContent='Disconnected';leave.hidden=true;main.inert=false;
     main.innerHTML='<section class="waiting"><h2>Link closed</h2><p>To reconnect, choose Pair phone on the TV and scan a new code.</p></section>';
@@ -231,18 +256,7 @@
     const b=e.target.closest('[data-id]');
     if(!b||pending||b.disabled)return;
     const c=buttons[b.dataset.id];
-    if(c.op==='alliance'&&c.key==='edit'){
-      const name=prompt('Alliance name',c.before)?.trim();if(!name)return;
-      const color=prompt('Team colour · #RRGGBB',s.teams[c.i].color);if(!color)return;
-      const error=Alliance.error(s.teams.map((t,i)=>i===c.i?{...t,name,color}:t),s.players.length);
-      if(error)return alert(error);
-      return sync({...c,name,color});
-    }
-    if(c.op==='alliance'&&c.key==='file'){
-      const v=prompt(c.before+' · Choose a grievance number\n'+Alliance.categories.map(([k],j)=>(j+1)+' · '+k).join('\n'));
-      if(!/^[1-6]$/.test(v)||!confirm('File '+Alliance.categories[v-1][0]+' against '+c.before+'?'))return;
-      return sync({...c,case:v-1});
-    }
+    if(c.op==='alliance'&&['edit','file'].includes(c.key))return teamForm(c);
     if(c.local==='arm'){
       disarm();armUntil=Date.now()+8000;
       armTimeout=setTimeout(()=>{disarm();if(!dead)render()},8000);

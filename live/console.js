@@ -18,7 +18,7 @@ window.CouncilConsole=(()=>{
       slide:find('header strong,header span')?.textContent,
       title:find('h1,main h2,section h2')?.textContent?.slice(0,120)};
     if(phase==='sheet'){
-      if(control('correct')===null&&control('open').textContent==='Apply correction')state.revise=true;
+      if(control('open').dataset?.revise)state.revise=true;
       state.final=results().map(el=>el.valueAsNumber);
       fields.forEach(k=>state[k]=control(k).value);
     }

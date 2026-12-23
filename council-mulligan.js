@@ -342,8 +342,8 @@
     latestVerdictTrace=null;pending.clear();window.__councilMulliganPauseImpatience=false;
   }
   window.CouncilMulligan={bind,clear,
-    snapshot:()=>({used:[...mulliganUsedByPlayer],penalties:[...mulliganPenaltyByPlayer]}),
-    restore(x){clear();x?.used.forEach(k=>mulliganUsedByPlayer.add(k));x?.penalties.forEach(([k,v])=>mulliganPenaltyByPlayer.set(k,v))}
+    snapshot:()=>({rules:{...mulliganRules},used:[...mulliganUsedByPlayer],penalties:[...mulliganPenaltyByPlayer]}),
+    restore(x){clear();if(x?.rules)Object.assign(mulliganRules,x.rules);x?.used.forEach(k=>mulliganUsedByPlayer.add(k));x?.penalties.forEach(([k,v])=>mulliganPenaltyByPlayer.set(k,v))}
   };
 
   const baseCouncilContextForMulligan=councilContext;

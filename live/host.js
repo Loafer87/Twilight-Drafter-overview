@@ -25,7 +25,10 @@ window.LiveCouncil=(()=>{
     CouncilChamber.stop();
     const roster=data.rows.map(r=>({...data.teams&&{photo:r.photo,profileId:r.id},name:r.name,faction:r.f.name,speaker:!!r.speaker}));
     const past=data.trial?null:councilCurrentSession()?.live;
-    if(data.teams&&!data.trial)AllianceSetup.clear();
+    if(data.teams&&!data.trial){
+      data.teams.forEach((t,i)=>{const current=councilCurrentSession()?.teams?.[i];if(current)Object.assign(t,current)});
+      AllianceSetup.clear();
+    }
     open({...(data.teams?{teams:data.teams}:{}),room:hex(16),host:hex(32),practice:data.trial,session:data.session.id,roster,holder:data.holder,
       calls:ChamberForecasts.judge(data.session).calls.map(c=>[c.label,c.name]),
       round:past?.round||1,vp:past?.vp||roster.map(()=>0),started:past?.started||Date.now(),log:past?.log||[],after:0,
@@ -69,6 +72,7 @@ window.LiveCouncil=(()=>{
           <h2>Report an incident</h2><p>Scan with your phone · No account</p>
           <div class="lc-links"><a id="lc-phone" target="_blank" rel="noreferrer" hidden>Open reporter ↗</a><button id="lc-copy" disabled>Copy link</button></div>
           <p id="lc-expiry"></p>
+          ${g.teams?'<details class="ap-codes"><summary>Team grievance codes</summary>Report one teammate. Start the note with a code.<br>'+Alliance.categories.map(([k],j)=>'#'+(j+1)+' · '+esc(k)).join('<br>')+'</details>':''}
           <button id="lc-retry" hidden>Reconnect</button>
         </aside>
       </div>
@@ -84,7 +88,7 @@ window.LiveCouncil=(()=>{
     const popup=get('.lc-popup'),panel=get('.lc-popup section'),overlay=get('.lc-override');
     const isOpen=()=>dialog===live;
     const ops=g.teams&&Protocol.operations(g,()=>{scores();controls()},persist,()=>!!air||closing||finale);
-    if(ops)get('#ap-manager').onclick=ops.menu;
+    if(ops)get('#ap-manager').onclick=()=>{if(!air)ops.menu()};
     function scores(){
       if(g.teams){
         get('#ap-points').innerHTML=Alliance.tracker(g.teams,g.vp,g.roster);
