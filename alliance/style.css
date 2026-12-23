@@ -57,8 +57,17 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 .ap-arena.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ap-arena article{min-width:0;animation:ap-slam .66s cubic-bezier(.2,.8,.1,1) backwards;--entry:-48%;position:relative}
 .ap-arena article:nth-child(even){--entry:48%;animation-delay:.13s}
-.ap-arena header{justify-content:center;height:clamp(60px,9vh,140px);background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--team) 18%,#060918),transparent);border-bottom:2px solid var(--team)}
-.ap-arena h2{font:900 clamp(25px,3.4vw,96px)/1 'Cinzel Decorative',Cinzel,serif;color:var(--team);text-shadow:0 0 .6em color-mix(in srgb,var(--team) 40%,transparent);font-size:min(3.3vw,6.2vh);max-height:100%;overflow:auto}
+.ap-arena article{container-type:inline-size}
+.ap-arena article header{justify-content:center;height:auto;min-height:clamp(56px,9vh,140px);padding:.3em .75em;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--team) 18%,#060918),transparent);border-bottom:2px solid var(--team)}
+/* The decorative capitals extend beyond the line box. Let the banner grow
+   for long names instead of creating a scrollable heading. */
+.ap-arena article h2{
+ margin:0;min-width:0;max-width:100%;overflow:visible;overflow-wrap:anywhere;text-wrap:balance;
+ font:900 min(3.3vw,6.1vh)/1.2 'Cinzel Decorative',Cinzel,serif;
+ font-size:clamp(16px,calc(106cqw / var(--letters,12)),min(3.3vw,6.1vh));
+ color:var(--team);text-shadow:0 0 .6em color-mix(in srgb,var(--team) 40%,transparent)
+}
+.ap-arena .ap-avatar{flex:none}
 .ap-wings{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .ap-fighter{height:min(46dvh,35vw);position:relative;isolation:isolate;display:flex;align-items:end;justify-content:center;overflow:hidden;border-bottom:3px solid var(--ink);background:#070d19}
 .ap-fighter::after,.ap-art{content:"";position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -74,8 +83,9 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 .ap-theatre [data-exit]{background:#ebc072;color:#14121a}
 .ap-theatre [data-exit]:hover{color:#111}
 .ap-arena.n4 .ap-fighter{height:22vh}
-.ap-arena.n4 header{height:6vh}
-.ap-arena:is(.n4,.n3) h2{font-size:clamp(18px,2.25vw,56px)}
+.ap-arena.n4 article header{min-height:5vh}
+.ap-arena.n4 article h2{font-size:clamp(16px,calc(98cqw / var(--letters,12)),3.8vh)}
+.ap-arena.n3 article h2{font-size:clamp(16px,calc(98cqw / var(--letters,12)),min(2.25vw,5vh))}
 .ap-arena.n4 h3{font-size:1.25em}
 .ap-arena.n4 .ap-avatar{height:4vh;width:4vh}
 @keyframes ap-slam{from{opacity:0;transform:translateX(var(--entry)) skewX(-9deg)}}
@@ -90,8 +100,10 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
  .ap-arena.n1 .ap-fighter{height:44vh}
  .ap-arena.n2 .ap-wings{grid-template-columns:1fr}
  .ap-arena.n2 .ap-fighter{height:23vh}
- .ap-theatre h2{font-size:clamp(15px,3.4vw,30px)}
- .ap-theatre header{height:auto;min-height:56px}
+ .ap-arena article header{min-height:56px}
+ .ap-arena article h2{font-size:clamp(18px,calc(100cqw / var(--letters,12)),4vh)}
+ .ap-arena.n2 article header{flex-direction:column;gap:.2em;min-height:90px}
+ .ap-arena.n2 article h2{font-size:clamp(15px,calc(125cqw / var(--letters,12)),4.1vw)}
  .ap-theatre .ap-avatar{height:32px;width:32px;font-size:14px}
  .ap-fighter>div{padding:0 4px .4em;font-size:.8em}
  .ap-fighter h3{font-size:16px}
@@ -105,12 +117,6 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 
 
 /* Arcade standoff. Each colour is still independent of its faction border. */
-.ap-arena article{container-type:inline-size}
-.ap-arena article header{height:auto;min-height:clamp(56px,9vh,140px);padding:.3em .75em}
-.ap-arena article h2{margin:0;overflow:visible;max-height:none;font-size:clamp(16px,calc(106cqw / var(--letters)),min(3.3vw,6.1vh));line-height:1.2;text-wrap:balance}
-.ap-arena .ap-avatar{flex:none}
-.ap-arena.n4 article header{min-height:5vh}
-.ap-arena.n4 article h2{font-size:clamp(16px,calc(98cqw / var(--letters)),3.8vh)}
 .ap-versus main{overflow:clip;overflow-clip-margin:1.5vw}
 .ap-versus .ap-arena article{border-top:6px solid var(--team);box-shadow:0 -8px 40px color-mix(in srgb,var(--team) 18%,transparent)}
 .ap-versus .ap-arena header{background:linear-gradient(100deg,color-mix(in srgb,var(--team) 36%,#060918),#080d18de)}
@@ -134,10 +140,7 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 @keyframes ap-power{from{transform:scaleX(0)}}
 @keyframes ap-blaze{0%{opacity:0;transform:translateY(-100%)}60%{opacity:1}100%{opacity:.5;transform:none}}
 @media(max-width:920px){
- .ap-arena.n2 article header{flex-direction:column;gap:.2em;min-height:90px}
- .ap-arena.n2 article h2{font-size:clamp(15px,calc(125cqw / var(--letters)),4.1vw)}
  .ap-versus .ap-fighter{margin-bottom:0}
  .ap-versus .ap-wings:before{display:none}
- .ap-arena article h2{font-size:clamp(18px,calc(100cqw / var(--letters)),4vh)}
 }
 @media(prefers-reduced-motion:reduce){.ap-theatre *::before,.ap-theatre *::after{animation:none!important}}
