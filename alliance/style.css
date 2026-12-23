@@ -46,7 +46,8 @@ dialog.ap-box{position:fixed;inset:0;margin:auto;color:#fff1d7;border:1px solid 
 .ap-brief label{display:flex;gap:.5em;align-items:center;margin:.35em 0}
 .ap-brief input[type=number]{margin-left:auto;width:5em}
 .ap-brief .ap-actions{margin:.5em 0}
-dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;background:radial-gradient(ellipse at 50% 45%,#141b2b4d,#01040ded 80%),url(../galaxy-sky.webp) center/cover;text-align:center;isolation:isolate}
+html:has(dialog.ap-theatre[open]){overflow:hidden}
+dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max-width:none;max-height:none;border:0;background:radial-gradient(ellipse at 50% 45%,#141b2b4d,#01040ded 80%),url(../galaxy-sky.webp) center/cover;text-align:center;isolation:isolate}
 .ap-theatre[open]{display:flex;flex-direction:column;justify-content:safe center}
 .ap-theatre::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,#0002 4px);pointer-events:none;z-index:-1}
 .ap-theatre main{display:block;width:100%;max-width:none;padding:0;margin:auto;overflow:visible}
@@ -117,7 +118,11 @@ dialog.ap-theatre{width:100vw;height:100dvh;max-width:none;max-height:none;borde
 
 
 /* Arcade standoff. Each colour is still independent of its faction border. */
-.ap-versus main{overflow:clip;overflow-clip-margin:1.5vw}
+.ap-versus main{overflow:clip;overflow-clip-margin:min(1.5vw,40px)}
+@media(min-width:921px){
+ .ap-versus .ap-arena{margin-block:min(1.2em,1.6vh)}
+ .ap-versus footer{margin-top:min(1em,1.3vh)}
+}
 .ap-versus .ap-arena article{border-top:6px solid var(--team);box-shadow:0 -8px 40px color-mix(in srgb,var(--team) 18%,transparent)}
 .ap-versus .ap-arena header{background:linear-gradient(100deg,color-mix(in srgb,var(--team) 36%,#060918),#080d18de)}
 .ap-versus .ap-arena article:nth-child(2) header{background:linear-gradient(-100deg,color-mix(in srgb,var(--team) 36%,#060918),#080d18de)}
