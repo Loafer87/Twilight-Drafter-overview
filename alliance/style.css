@@ -129,6 +129,9 @@ dialog.ap-theatre{overflow-x:hidden;overflow-y:auto;width:100%;height:100dvh;max
 .ap-versus .ap-wings:before{content:'';position:absolute;bottom:0;left:0;right:0;height:10px;background:repeating-linear-gradient(110deg,transparent 0 4.5%,#050813 4.5% 5%),var(--team);transform-origin:left;animation:ap-power .82s .5s backwards}
 .ap-versus article:nth-child(2) .ap-wings:before{transform-origin:right}
 .ap-versus .ap-fighter{margin-bottom:14px}
+.ap-versus main>strong{animation-delay:.73s}
+.ap-versus main>strong.ap-roar{animation:ap-hit .38s .73s both,ap-roar .78s ease-out both}
+@keyframes ap-roar{0%,32%{color:#fff8d5;text-shadow:0 .055em #ae210c,0 0 .18em #ff902e,0 0 .65em #ff4200}}
 .ap-versus .ap-arena>b{z-index:2;pointer-events:none;isolation:isolate}
 .ap-versus .ap-arena>b canvas{position:absolute;z-index:-1;left:50%;top:50%;width:2.667em;height:2.333em;max-width:none;translate:-50% -70.54%;filter:drop-shadow(0 0 .062em #ff4700c9)}
 .ap-versus .ap-arena>b span{

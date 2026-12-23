@@ -34,12 +34,12 @@ window.Protocol=(()=>{
  function reveal(teams,rows,{practice=false,volume=55,done,exit='Enter Chamber'}={}){
    const box=modal('Alliance face-off','<main></main><footer class="ap-actions"><button data-repeat>Replay</button><button data-next>Next</button><button data-exit></button></footer>',true);
    const find=s=>box.querySelector(s);
-   let timer,fx,serial=0,frame=0,impact,fire;
-   const stop=()=>{serial++;clearTimeout(timer);clearTimeout(impact);fire?.();fire=null;fx?.();if(councilVoiceEnabled)councilStopVoice()};
+   let timer,fx,serial=0,frame=0,impact,fire,shout,hit;
+   const stop=()=>{serial++;clearTimeout(timer);clearTimeout(impact);shout?.();hit?.();shout=hit=null;fire?.();fire=null;fx?.();if(councilVoiceEnabled)councilStopVoice()};
    box.onclose=()=>{stop();box.remove();councilRestoreMusic();done?.()};
    function go(i){
      stop();frame=i;
-     const ticket=serial,t=teams[i],last=!t;
+     const ticket=serial,t=teams[i],last=!t,versus=last&&teams.length===2;
      const line=t?t.name+'. '+members(t,rows).replace(' & ',' and ')+'. '+[
        'Two fleets. One deeply questionable plan.','Entering the arena. Diplomacy has left the building.',
        'The third front opens. Lock your airlocks.','Final challengers. No refunds.'][i]:
@@ -50,14 +50,18 @@ window.Protocol=(()=>{
        ${last?'<h1>Galactic Deathmatch</h1>':''}
        <div class="ap-arena n${cards.length}">${cards.map(team=>panel(team,rows)).join('')}${last&&cards.length===2?'<div class="ap-burst" aria-hidden="true">'+Array.from({length:36},(_,j)=>'<i style="--angle:'+j*10+'deg;--range:'+(12+j%7*4)+'vw"></i>').join('')+'</div><b><canvas aria-hidden="true"></canvas><span>VS</span></b>':''}</div>
        ${last?'<strong>FIGHT!</strong>':'<p>'+esc(line.slice(line.indexOf('. ',t.name.length)+2))+'</p>'}`;
-     if(last&&cards.length===2)fire=window.AllianceFire?.(find('.ap-arena>b canvas'));
+     if(versus)fire=window.AllianceFire?.(find('.ap-arena>b canvas'));
      find('[data-next]').hidden=last;
      find('[data-exit]').textContent=last?exit:'Skip face-off';
      fx=CouncilSignal.play(last?'duel':i?'warp':'choir',volume,!!councilVoiceEnabled);
-     if(last)impact=setTimeout(()=>{if(box.open)CouncilSignal.play('impact',volume)},1700);
+     if(teams.length===2&&!last&&councilVoiceEnabled)window.AllianceAnnouncer?.warm();
+     if(versus&&councilVoiceEnabled)shout=window.AllianceAnnouncer?.cue(box);
+     if(last)impact=setTimeout(()=>{
+       if(box.open&&serial===ticket)hit=CouncilSignal.play('impact',shout?volume*.58:volume);
+     },versus?1310:1700);
      const advance=delay=>{if(last||serial!==ticket||!box.open)return;clearTimeout(timer);timer=setTimeout(()=>go(i+1),delay)};
      advance(councilVoiceEnabled?16000:4100);
-     if(councilVoiceEnabled)councilSpeak(line,'verdict',()=>advance(700),null,()=>advance(3500),null,'','unstable');
+     if(councilVoiceEnabled&&!shout)councilSpeak(line,'verdict',()=>advance(700),null,()=>advance(3500),null,'','unstable');
    }
    find('[data-repeat]').onclick=()=>go(0);
    find('[data-next]').onclick=()=>go(frame+1);

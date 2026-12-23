@@ -39,7 +39,7 @@ async function councilSpeak(text,mode='pick',onEnded=null,onStarted=null,onUnava
   councilStopVoice(false);const requestId=++councilVoiceRequest,el=$('#councilIntel');el?.classList.add('voice-loading');let controller=null;
   try{
     let bytes=null;if(preparedBytesPromise)bytes=await preparedBytesPromise;if(!bytes){controller=new AbortController();councilVoiceController=controller;bytes=await councilFetchSpeechBytes(text,mode,controller.signal,directorMode,mood)}
-    if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
+    if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;ensureAudio();const buffer=mode==='fight'&&bytes.buffer?.getChannelData?bytes.buffer:await audioCtx.decodeAudioData(bytes.slice(0));if(requestId!==councilVoiceRequest||!councilVoiceEnabled)return;
     const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),comp=audioCtx.createDynamicsCompressor();gain.gain.value=Math.min(1.5,councilVoiceVolume*(mode==='achievement'?1.04:1));comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=3;comp.attack.value=.004;comp.release.value=.16;source.buffer=buffer;
     source.playbackRate.value=councilPerformances[mood]?.rate||1;
     if(window.CouncilLens?.active()?.closest?.('[data-cue="boot"]')){
