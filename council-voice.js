@@ -17,6 +17,11 @@ function councilVoiceDirectorMode(result){return String(result?.directorMode||re
 // Use the emotional performances supported by the existing voice service.
 // The rate trim is intentionally small. The actor supplies the change of tone.
 const councilPerformances={
+  ring:{director:'flavor-ambush',rate:1.025},
+  blood:{director:'council-meltdown',rate:.945},
+  clerk:{director:'deadpan',rate:1.01},
+  glitch:{director:'manic-fixation',rate:1.04},
+  legend:{director:'solemn',rate:.91},
   composed:{director:'normal-assessment',rate:.98},
   intrigued:{director:'flavor-ambush',rate:1},
   suspicious:{director:'suspicious-approval',rate:.956},
