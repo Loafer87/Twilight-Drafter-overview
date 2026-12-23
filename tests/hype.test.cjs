@@ -64,3 +64,12 @@ test('unsafe, repeated and unavailable copy use local lines',async()=>{
  ctx.fetch=async()=>{throw Error('offline')};
  assert.ok((await create().prepare(0)).text);
 });
+
+test('AI finale is separately scripted and an echoed two-word opener is rejected',async()=>{
+ const {ctx,create}=rig(),card=create();
+ const bodies=['Great news, we have two pilots.','Great news, the other two are running late.','Peace will last right up until someone asks who gets the window seat.'];
+ ctx.fetch=async()=>({ok:true,json:async()=>({fastOpeningSource:'ai-opening',commentary:bodies.shift()})});
+ assert.equal((await card.prepare(0)).generated,true);
+ assert.equal((await card.prepare(1)).generated,false);
+ assert.equal((await card.prepare(2)).generated,true);
+});

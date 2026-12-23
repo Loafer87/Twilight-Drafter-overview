@@ -65,11 +65,11 @@ test('closing, replaying or muting before impact cancels the shout',async()=>{
   }
 });
 
-function faceOff(voice=true){
+function faceOff(voice=true,withHost=false){
   const nodes={},classes=new Set(),timers=new Map(),lines=[],events=[];
   const noop=()=>{};
   const box={
-    classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))},
+    style:{setProperty:noop},classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))},
     querySelector:k=>nodes[k]??={},setAttribute:noop,showModal(){this.open=true},
     close(){this.open=false;this.onclose()},remove:noop
   };
@@ -79,13 +79,14 @@ function faceOff(voice=true){
     AllianceIntel:{},CouncilSignal:{play:t=>{events.push(t)}},AbortController,initials:String,
     councilRemoteReaction:noop,councilStopVoice:noop,councilRestoreMusic:noop,councilVoiceEnabled:voice,
     councilFetchSpeechBytes:async text=>text,factions:[],
-    councilSpeak(text,mode,end,start,fail,prepared){lines.push({text,end,start,fail,prepared});start()},
+    councilSpeak(text,mode,end,start,fail,prepared,_,mood){lines.push({text,end,start,fail,prepared,mood});start()},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms},clearTimeout:ms=>timers.delete(ms)
   });
+  if(withHost)vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/hype.js'),'utf8'),context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../alliance/protocol.js'),'utf8'),context);
   context.window.Protocol.reveal([{name:'Dawn',seats:[0,1]},{name:'Dusk',seats:[2,3]}],
     ['Alpha','Beta','Gamma','Delta'].map(name=>({name,faction:'Sample'})));
-  return {classes,lines,events,box,next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
+  return {classes,lines,events,box,recast:()=>nodes['[data-cast]'].onclick(),next:()=>nodes['[data-next]'].onclick(),replay:()=>nodes['[data-repeat]'].onclick(),
     run:ms=>{const fn=timers.get(ms);timers.delete(ms);fn()}};
 }
 test('the full introduction ends before the single flaming VS and shout',async()=>{
@@ -113,4 +114,23 @@ test('unavailable narration and voice-off mode both release the finale',()=>{
   const off=faceOff(false);off.next();off.next();off.run(1310);
   assert.equal(off.lines.length,0);
   assert.deepEqual(off.events,['choir','warp','duel','flames','impact']);
+});
+
+test('one personality serves the full card, Replay keeps its performance and New announcer replaces it',async()=>{
+  const {lines,events,run,recast,replay,box}=faceOff(true,true);
+  const ready=()=>new Promise(r=>setImmediate(r));
+  await ready();
+  lines[0].end();run(700);await ready();
+  lines[1].end();run(700);await ready();
+  assert.equal(new Set(lines.map(l=>l.mood)).size,1);
+  assert.match(lines[2].text,/Dawn versus Dusk\. Galactic deathmatch\.$/);
+  assert.equal(await lines[2].prepared,lines[2].text);
+  lines[2].end();run(1310);
+  assert.deepEqual(events,['choir','warp','duel','flames','shout','impact']);
+  replay();await ready();
+  assert.equal(lines[3].prepared,lines[0].prepared);
+  assert.equal(lines[3].text,lines[0].text);
+  recast();await ready();
+  assert.notEqual(lines[4].mood,lines[3].mood);
+  box.close();
 });
